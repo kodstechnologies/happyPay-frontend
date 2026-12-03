@@ -24,6 +24,7 @@ import {
   Loader2,
   Lock,
   Unlock,
+  Wallet,
 } from "lucide-react";
 import { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -40,6 +41,7 @@ import {
   lockRetailerWallet,
   unlockRetailerWallet,
 } from "../../../apis/adminRetailer.apis";
+import { debitRetailerToAdminWallet } from "../../../services/api/admin/adminWalletApi";
 import type {
   AdminRetailer,
   AdminTransaction,
@@ -132,6 +134,14 @@ export default function AdminRetailerDetails() {
   const [lockAdminNotes, setLockAdminNotes] = useState("");
   const [unlockAdminNotes, setUnlockAdminNotes] = useState("");
   const [isProcessingLock, setIsProcessingLock] = useState(false);
+
+  // Debit retailer wallet → admin wallet
+  const [debitModalOpen, setDebitModalOpen] = useState(false);
+  const [debitAmount, setDebitAmount] = useState("");
+  const [debitReason, setDebitReason] = useState("");
+  const [debitAmountError, setDebitAmountError] = useState("");
+  const [debitReasonError, setDebitReasonError] = useState("");
+  const [isProcessingDebit, setIsProcessingDebit] = useState(false);
 
   // Transactions Tab state (real data only)
   const [liveTransactions, setLiveTransactions] = useState<AdminTransaction[]>([]);
@@ -748,6 +758,68 @@ export default function AdminRetailerDetails() {
     }
   };
 
+  // Debit retailer wallet into admin wallet
+  const handleDebitWallet = async () => {
+    if (!id || isProcessingDebit) return;
+
+    const amount = Number(debitAmount);
+    let hasError = false;
+    if (!amount || isNaN(amount) || amount <= 0) {
+      setDebitAmountError("Enter a valid amount greater than zero");
+      hasError = true;
+    } else {
+      setDebitAmountError("");
+    }
+
+    if (debitReason.trim().length < 5) {
+      setDebitReasonError("Reason must be at least 5 characters");
+      hasError = true;
+    } else {
+      setDebitReasonError("");
+    }
+
+    if (hasError) return;
+
+    setIsProcessingDebit(true);
+    try {
+      const res = await debitRetailerToAdminWallet({
+        retailerId: id,
+        amount,
+        reason: debitReason.trim(),
+      });
+
+      const newBalance = res?.data?.retailer?.balanceAfter;
+      if (typeof newBalance === "number") {
+        setLiveRetailer((prev) =>
+          prev
+            ? {
+                ...prev,
+                walletBalance: newBalance,
+                balance: newBalance,
+              }
+            : prev
+        );
+      } else {
+        loadRetailer(false);
+      }
+
+      setDebitModalOpen(false);
+      setDebitAmount("");
+      setDebitReason("");
+      setDebitAmountError("");
+      setDebitReasonError("");
+      showToast(
+        "success",
+        `₹${amount.toLocaleString("en-IN", { minimumFractionDigits: 2 })} debited to admin wallet`
+      );
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Failed to debit retailer wallet.";
+      showToast("error", err, msg);
+    } finally {
+      setIsProcessingDebit(false);
+    }
+  };
+
   // Unlock wallet handler
   const handleUnlockWallet = async () => {
     if (!id || isProcessingLock) return;
@@ -1064,6 +1136,26 @@ export default function AdminRetailerDetails() {
               Lock Wallet
             </button>
           )}
+
+          <button
+            onClick={() => {
+              setDebitModalOpen(true);
+              setDebitAmount("");
+              setDebitReason("");
+              setDebitAmountError("");
+              setDebitReasonError("");
+            }}
+            disabled={isProcessingDebit || selected.isWalletLocked}
+            title={
+              selected.isWalletLocked
+                ? "Unlock the retailer wallet before debiting"
+                : "Debit amount from retailer wallet into admin wallet"
+            }
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-[#eef2ff] text-[#315bd1] border border-[#c7d2fe] hover:bg-[#e0e7ff] transition-all shadow-sm hover:shadow disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <Wallet className="h-4 w-4" />
+            Debit to Admin Wallet
+          </button>
 
           {!areAllDocumentsApproved && selected.adminApproved !== "approved" && (
             <span
@@ -2448,6 +2540,126 @@ export default function AdminRetailerDetails() {
                 {isProcessingLock && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                 <Unlock className="h-3.5 w-3.5" />
                 Unlock Wallet
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Debit Retailer Wallet Modal ── */}
+      {debitModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          style={{ animation: "fadeIn 0.15s ease-out" }}
+        >
+          <div
+            className="absolute inset-0 bg-slate-900/40 backdrop-blur-[2px]"
+            onClick={() => {
+              if (isProcessingDebit) return;
+              setDebitModalOpen(false);
+              setDebitAmount("");
+              setDebitReason("");
+              setDebitAmountError("");
+              setDebitReasonError("");
+            }}
+          />
+          <div
+            className="relative w-full max-w-md rounded-2xl bg-white shadow-2xl border border-slate-100 overflow-hidden"
+            style={{ animation: "scaleIn 0.2s ease-out" }}
+          >
+            <div className="px-6 py-5 border-b border-slate-100 flex items-start gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#eef2ff]">
+                <Wallet className="h-5 w-5 text-[#315bd1]" />
+              </div>
+              <div className="flex-1">
+                <h3 className="text-base font-bold text-slate-800">Debit to Admin Wallet</h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Move funds from {selected.fullName || "this retailer"} into your admin wallet.
+                </p>
+              </div>
+            </div>
+
+            <div className="px-6 py-5 space-y-4">
+              <div className="rounded-xl bg-slate-50 border border-slate-100 px-3 py-2.5 text-xs text-slate-600">
+                Retailer available balance:{" "}
+                <span className="font-bold text-slate-800">
+                  ₹
+                  {Number(selected.walletBalance ?? selected.balance ?? 0).toLocaleString("en-IN", {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}
+                </span>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-2">
+                  Amount (₹) <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  step="0.01"
+                  value={debitAmount}
+                  onChange={(e) => {
+                    setDebitAmount(e.target.value);
+                    setDebitAmountError("");
+                  }}
+                  placeholder="Enter amount to debit"
+                  className={`w-full rounded-xl border px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[#315bd1]/20 ${
+                    debitAmountError ? "border-rose-300 ring-1 ring-rose-300" : "border-slate-200"
+                  }`}
+                />
+                {debitAmountError && (
+                  <p className="mt-1.5 text-xs text-rose-500 font-medium">{debitAmountError}</p>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-2">
+                  Reason <span className="text-rose-500">*</span>
+                </label>
+                <textarea
+                  value={debitReason}
+                  onChange={(e) => {
+                    setDebitReason(e.target.value);
+                    setDebitReasonError("");
+                  }}
+                  rows={3}
+                  placeholder="Why is this amount being debited?"
+                  className={`w-full rounded-xl border px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[#315bd1]/20 resize-none ${
+                    debitReasonError ? "border-rose-300 ring-1 ring-rose-300" : "border-slate-200"
+                  }`}
+                />
+                {debitReasonError && (
+                  <p className="mt-1.5 text-xs text-rose-500 font-medium">{debitReasonError}</p>
+                )}
+              </div>
+            </div>
+
+            <div className="px-6 py-4 flex items-center justify-end gap-2 border-t border-slate-100 bg-slate-50/50">
+              <button
+                type="button"
+                onClick={() => {
+                  setDebitModalOpen(false);
+                  setDebitAmount("");
+                  setDebitReason("");
+                  setDebitAmountError("");
+                  setDebitReasonError("");
+                }}
+                disabled={isProcessingDebit}
+                className="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-200 transition-colors disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleDebitWallet}
+                disabled={isProcessingDebit}
+                className="px-5 py-2.5 rounded-xl text-xs font-bold bg-[#315bd1] text-white hover:bg-[#2748a8] transition-all shadow-sm hover:shadow-md flex items-center gap-1.5 disabled:opacity-50"
+              >
+                {isProcessingDebit && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                <Wallet className="h-3.5 w-3.5" />
+                Debit Now
               </button>
             </div>
           </div>
