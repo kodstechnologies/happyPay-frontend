@@ -30,7 +30,7 @@ interface ServiceFormData {
 
 // Service configuration with predefined categories
 const SERVICE_CONFIG = {
-  "AEPS": ["cash withdrawal", "cash deposit"],
+  "AEPS": ["cash withdrawal", "cash deposit", "mini statement"],
   "BBPS": ["electricity bill", "gas bill", "water bill", "fast tag", "lpg gas", "insurance", "life insurance", "municipal tax", "credit card"],
   "DMT": [],
   "CMS": [],
@@ -41,11 +41,18 @@ const SERVICE_CONFIG = {
 
 const AVAILABLE_SERVICES = ["AEPS", "DMT", "BBPS", "CMS", "UPI CASH POINT", "ADHAR PAY", "PAYOUT"];
 
+// Categories priced as a flat fee — no min/max amount range needed.
+// The slab table hides the amount-range columns and allows a single row.
+const FLAT_FEE_CATEGORIES = new Set(["mini statement"]);
+const isFlatFeeCategory = (name: string) =>
+  FLAT_FEE_CATEGORIES.has(name.trim().toLowerCase());
+
 // ─── Table-based Slab Editor ──────────────────────────────────────────────────
 
 interface SlabTableProps {
   pricing: Pricing;
   serviceName?: string;
+  flatFee?: boolean;
   onUpdateSlab: (slabIndex: number, field: keyof PricingSlab, value: number | string | null) => void;
   onRemoveSlab: (slabIndex: number) => void;
   onAddSlab: () => void;
@@ -55,6 +62,7 @@ interface SlabTableProps {
 const SlabTable = ({
   pricing,
   serviceName,
+  flatFee = false,
   onUpdateSlab,
   onRemoveSlab,
   onAddSlab,
@@ -82,12 +90,16 @@ const SlabTable = ({
       <table className="w-full border-collapse text-sm">
         <thead>
           <tr className="border-b-2 border-gray-200 bg-gray-50">
-            <th className="px-3 py-2.5 text-left text-[11px] font-bold uppercase tracking-wide text-gray-600">
-              Min Amount (₹)
-            </th>
-            <th className="px-3 py-2.5 text-left text-[11px] font-bold uppercase tracking-wide text-gray-600">
-              Max Amount (₹)
-            </th>
+            {!flatFee && (
+              <>
+                <th className="px-3 py-2.5 text-left text-[11px] font-bold uppercase tracking-wide text-gray-600">
+                  Min Amount (₹)
+                </th>
+                <th className="px-3 py-2.5 text-left text-[11px] font-bold uppercase tracking-wide text-gray-600">
+                  Max Amount (₹)
+                </th>
+              </>
+            )}
             <th className="px-3 py-2.5 text-left text-[11px] font-bold uppercase tracking-wide text-gray-600">
               {chargeLabel} ({unit})
             </th>
@@ -175,42 +187,45 @@ const SlabTable = ({
 
             return (
               <tr key={idx} className="border-b border-gray-100 hover:bg-gray-50/50 transition">
-                {/* Min Amount */}
-                <td className="px-3 py-2">
-                  <input
-                    type="number"
-                    min="0"
-                    step="any"
-                    value={slab.minAmount}
-                    onChange={(e) =>
-                      onUpdateSlab(idx, "minAmount", e.target.value === "" ? 0 : parseFloat(e.target.value) || 0)
-                    }
-                    className="w-full min-w-[90px] rounded-md border border-gray-300 px-2.5 py-1.5 text-sm focus:border-[#315bd1] focus:outline-none focus:ring-1 focus:ring-[#315bd1]"
-                  />
-                </td>
+                {/* Min/Max Amount — hidden for flat-fee categories */}
+                {!flatFee && (
+                  <>
+                    <td className="px-3 py-2">
+                      <input
+                        type="number"
+                        min="0"
+                        step="any"
+                        value={slab.minAmount}
+                        onChange={(e) =>
+                          onUpdateSlab(idx, "minAmount", e.target.value === "" ? 0 : parseFloat(e.target.value) || 0)
+                        }
+                        className="w-full min-w-[90px] rounded-md border border-gray-300 px-2.5 py-1.5 text-sm focus:border-[#315bd1] focus:outline-none focus:ring-1 focus:ring-[#315bd1]"
+                      />
+                    </td>
 
-                {/* Max Amount */}
-                <td className="px-3 py-2">
-                  <input
-                    type="number"
-                    min="0"
-                    step="any"
-                    value={slab.maxAmount !== null && slab.maxAmount !== undefined ? slab.maxAmount : ""}
-                    onChange={(e) =>
-                      onUpdateSlab(
-                        idx,
-                        "maxAmount",
-                        e.target.value === "" ? null : isNaN(parseFloat(e.target.value)) ? null : parseFloat(e.target.value)
-                      )
-                    }
-                    placeholder="∞"
-                    className={`w-full min-w-[90px] rounded-md border px-2.5 py-1.5 text-sm focus:outline-none ${
-                      isMaxInvalid
-                        ? "border-rose-400 bg-rose-50/30 focus:border-rose-500 focus:ring-1 focus:ring-rose-500"
-                        : "border-gray-300 focus:border-[#315bd1] focus:ring-1 focus:ring-[#315bd1]"
-                    }`}
-                  />
-                </td>
+                    <td className="px-3 py-2">
+                      <input
+                        type="number"
+                        min="0"
+                        step="any"
+                        value={slab.maxAmount !== null && slab.maxAmount !== undefined ? slab.maxAmount : ""}
+                        onChange={(e) =>
+                          onUpdateSlab(
+                            idx,
+                            "maxAmount",
+                            e.target.value === "" ? null : isNaN(parseFloat(e.target.value)) ? null : parseFloat(e.target.value)
+                          )
+                        }
+                        placeholder="∞"
+                        className={`w-full min-w-[90px] rounded-md border px-2.5 py-1.5 text-sm focus:outline-none ${
+                          isMaxInvalid
+                            ? "border-rose-400 bg-rose-50/30 focus:border-rose-500 focus:ring-1 focus:ring-rose-500"
+                            : "border-gray-300 focus:border-[#315bd1] focus:ring-1 focus:ring-[#315bd1]"
+                        }`}
+                      />
+                    </td>
+                  </>
+                )}
 
                 {/* Charge/Commission Amount */}
                 <td className="px-3 py-2">
@@ -312,16 +327,21 @@ const SlabTable = ({
 
       {/* Add Range + validation hints */}
       <div className="mt-3 flex items-center justify-between">
-        <button
-          type="button"
-          onClick={onAddSlab}
-          className="flex items-center gap-1 rounded-lg border border-[#315bd1] bg-blue-50 px-3 py-1.5 text-xs font-medium text-[#315bd1] transition hover:bg-[#315bd1] hover:text-white"
-        >
-          <Plus className="h-3 w-3" />
-          Add Range
-        </button>
+        {!flatFee && (
+          <button
+            type="button"
+            onClick={onAddSlab}
+            className="flex items-center gap-1 rounded-lg border border-[#315bd1] bg-blue-50 px-3 py-1.5 text-xs font-medium text-[#315bd1] transition hover:bg-[#315bd1] hover:text-white"
+          >
+            <Plus className="h-3 w-3" />
+            Add Range
+          </button>
+        )}
+        {flatFee && <span />}
         <p className="text-[11px] text-gray-400">
-          Leave Max Amount blank for infinity (∞). Retailer + Distributor + Admin should equal {chargeLabel}.
+          {flatFee
+            ? "Flat fee applied per transaction. Retailer + Distributor + Admin should equal the Commission/Charge."
+            : `Leave Max Amount blank for infinity (∞). Retailer + Distributor + Admin should equal ${chargeLabel}.`}
         </p>
       </div>
     </div>
@@ -425,6 +445,11 @@ const EditPlanServices = ({
 
   const addSlabForCategory = (si: number, ci: number, pi: number) => {
     const updated = [...services];
+    const categoryName = updated[si].categories![ci].categoryName;
+    if (isFlatFeeCategory(categoryName)) {
+      showToast("error", "Flat-fee categories allow only a single pricing row.");
+      return;
+    }
     const slabs = updated[si].categories![ci].pricing![pi].slabs;
     const last = slabs[slabs.length - 1];
     if (last && (last.maxAmount === null || last.maxAmount === undefined)) {
@@ -647,6 +672,7 @@ const EditPlanServices = ({
                                 <SlabTable
                                   pricing={pricing}
                                   serviceName={service.serviceName}
+                                  flatFee={isFlatFeeCategory(category.categoryName)}
                                   onUpdateSlab={(sli, field, value) => updateSlabForCategory(si, ci, pi, sli, field, value)}
                                   onRemoveSlab={(sli) => removeSlabForCategory(si, ci, pi, sli)}
                                   onAddSlab={() => addSlabForCategory(si, ci, pi)}

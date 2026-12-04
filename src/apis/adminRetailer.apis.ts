@@ -206,3 +206,40 @@ export function lockRetailerWallet(userId: string, reason: string, adminNotes?: 
 export function unlockRetailerWallet(userId: string, adminNotes?: string) {
   return unlockUserWalletApi({ userId, adminNotes });
 }
+
+// ── Distributor ↔ Retailer Mapping ──────────────────────────────────────────
+
+export interface MappedRetailer {
+  id: string;
+  name: string;
+  mobile: string;
+  retailerId?: string | null;
+}
+
+export interface DistributorNode extends MappedRetailer {
+  distributorId?: string | null;
+  retailers: MappedRetailer[];
+}
+
+export interface DistributorMappingResponse {
+  distributors: DistributorNode[];
+  unassigned: MappedRetailer[];
+}
+
+export function getDistributorMapping() {
+  return api
+    .get<Envelope<DistributorMappingResponse>>("/api/admin/distributor-mapping")
+    .then(unwrap);
+}
+
+export function assignRetailerToDistributorApi(
+  retailerId: string,
+  distributorId: string | null
+) {
+  return api
+    .put<Envelope<{ retailerId: string; distributorId: string | null }>>(
+      `/api/admin/distributor-mapping/${retailerId}`,
+      { distributorId }
+    )
+    .then(unwrap);
+}

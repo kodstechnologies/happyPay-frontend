@@ -1,11 +1,11 @@
-import { Activity, Building2, Headphones, LayoutDashboard, LogOut, Store, X, Bell, FileText, Image, IndianRupee, Database, Landmark, Wallet } from "lucide-react";
+import { Activity, Building2, Headphones, LayoutDashboard, LogOut, Store, X, Bell, FileText, Image, IndianRupee, Database, Landmark, Wallet, Network } from "lucide-react";
 import { NavLink } from "react-router-dom";
 import { useAdminAuth } from "../../context/AdminAuthContext";
 
 interface Props { collapsed: boolean; mobileOpen: boolean; onToggle: () => void; onCloseMobile: () => void; onLogout: () => void; }
 const groups = [
   { label: "Overview", items: [{ label: "Dashboard", icon: LayoutDashboard, to: "/admin/dashboard" }] },
-  { label: "Management", items: [{ label: "Retailers", icon: Store, to: "/admin/retailers" }, { label: "Transactions", icon: Activity, to: "/admin/transactions" },
+  { label: "Management", items: [{ label: "Retailers", icon: Store, to: "/admin/retailers" }, { label: "Distributor Mapping", icon: Network, to: "/admin/distributor-mapping" }, { label: "Transactions", icon: Activity, to: "/admin/transactions" },
      { label: "Admin Wallet", icon: Wallet, to: "/admin/wallet" },
      { label: "Bank Approvals", icon: Building2, to: "/admin/bank-approvals" }, { label: "Fund Requests", icon: IndianRupee, to: "/admin/fund-requests" }, { label: "Send Notification", icon: Bell, to: "/admin/send-notification" }] },
   { label: "Configuration", items: [

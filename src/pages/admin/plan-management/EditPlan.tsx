@@ -35,7 +35,7 @@ interface ServiceFormData {
 // Services/categories excluded from the plan edit form.
 // "payout" (lowercase) is a duplicate of "PAYOUT" and is dropped.
 const EXCLUDED_SERVICES = new Set(["recharge", "payout"]);
-const EXCLUDED_CATEGORIES = new Set(["balance enquiry", "mini statement"]);
+const EXCLUDED_CATEGORIES = new Set(["balance enquiry"]);
 
 // Ensures slab ranges don't overlap or duplicate each other.
 // Boundary touch (next.min == prev.max) is allowed — the pricing engine

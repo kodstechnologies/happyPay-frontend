@@ -57,6 +57,7 @@ import AdminPlanManagement from "../pages/admin/plan-management/AdminPlanManagem
 import BankApproval from "../pages/admin/bank-approval/BankApproval";
 import AdminFundRequest from "../pages/admin/fund-request/AdminFundRequest";
 import AdminWallet from "../pages/admin/wallet/AdminWallet";
+import AdminDistributorMapping from "../pages/admin/distributor-mapping/AdminDistributorMapping";
 import CreatePlan from "../pages/admin/plan-management/CreatePlan";
 import EditPlan from "../pages/admin/plan-management/EditPlan";
 import ViewPlanDetails from "../pages/admin/plan-management/ViewPlan Detailes";
@@ -123,6 +124,7 @@ const Router: RouteObject[] = [
           { path: "bank-master", element: <AdminBankMaster /> },
           { path: "fund-requests", element: <AdminFundRequest /> },
           { path: "wallet", element: <AdminWallet /> },
+          { path: "distributor-mapping", element: <AdminDistributorMapping /> },
           { path: "plan-management/create", element: <CreatePlan /> },
           { path: "plan-management/view/:id", element: <ViewPlanDetails /> },
           { path: "plan-management/edit/:id", element: <EditPlan /> },
