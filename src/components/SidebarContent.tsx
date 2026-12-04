@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 import {
   LayoutDashboard,
   ReceiptText,
@@ -35,8 +36,18 @@ const SidebarContent = ({
 }: SidebarContentProps) => {
   const navigate = useNavigate();
   const location = useLocation();
+  const { user: authUser } = useAuth();
   const [settlementOpen, setSettlementOpen] = useState(false);
   const userRole = localStorage.getItem("userRole") || "retailer";
+
+  // Distributor access can be granted mid-session (admin "Convert to
+  // Distributor"). localStorage.userRole is only written at login, so also
+  // check the live auth user roles to surface the tab without re-login.
+  const authRoles = Array.isArray(authUser?.roles) ? authUser.roles : [];
+  const isDistributor =
+    userRole !== "retailer" ||
+    authUser?.role?.name === "distributor" ||
+    authRoles.includes("distributor");
 
   const goTo = (path: string) => {
     navigate(path);
@@ -99,7 +110,7 @@ const SidebarContent = ({
             onClick={() => goTo("/retailer/fund-request")}
           />
 
-          {userRole !== "retailer" && (
+          {isDistributor && (
             <SidebarItem
               label="Distributor"
               icon={<Users />}
