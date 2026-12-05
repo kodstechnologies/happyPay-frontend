@@ -25,6 +25,7 @@ import {
   Lock,
   Unlock,
   Wallet,
+  Pencil,
 } from "lucide-react";
 import { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -42,6 +43,7 @@ import {
   unlockRetailerWallet,
 } from "../../../apis/adminRetailer.apis";
 import { debitRetailerToAdminWallet } from "../../../services/api/admin/adminWalletApi";
+import EditRetailerProfileModal from "./EditRetailerProfileModal";
 import type {
   AdminRetailer,
   AdminTransaction,
@@ -137,6 +139,7 @@ export default function AdminRetailerDetails() {
 
   // Debit retailer wallet → admin wallet
   const [debitModalOpen, setDebitModalOpen] = useState(false);
+  const [editProfileOpen, setEditProfileOpen] = useState(false);
   const [debitAmount, setDebitAmount] = useState("");
   const [debitReason, setDebitReason] = useState("");
   const [debitAmountError, setDebitAmountError] = useState("");
@@ -1062,6 +1065,15 @@ export default function AdminRetailerDetails() {
 
         {/* Approve & Reject Action Buttons */}
         <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={() => setEditProfileOpen(true)}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 transition-all shadow-sm"
+          >
+            <Pencil className="h-4 w-4" />
+            Edit Profile
+          </button>
+
           {selected.adminApproved !== "approved" ? (
             <button
               onClick={handleApproveRetailer}
@@ -2664,6 +2676,16 @@ export default function AdminRetailerDetails() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Edit Profile Modal */}
+      {selected && (
+        <EditRetailerProfileModal
+          retailer={selected}
+          open={editProfileOpen}
+          onClose={() => setEditProfileOpen(false)}
+          onSaved={() => void loadRetailer(false)}
+        />
       )}
 
       {/* Inline styles for modal animations */}

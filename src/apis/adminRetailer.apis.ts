@@ -41,6 +41,14 @@ export function getAdminRetailer(id: string) {
   return api.get<Envelope<AdminRetailer>>(`/api/admin/retailers/${id}`).then(unwrap);
 }
 
+/**
+ * PUT /api/admin/retailers/:id
+ * Updates editable retailer profile fields (name, contact, shop, bank, etc.).
+ */
+export function updateAdminRetailerProfile(id: string, payload: Record<string, unknown>) {
+  return api.put<Envelope<AdminRetailer>>(`/api/admin/retailers/${id}`, payload).then(unwrap);
+}
+
 export function updateAdminRetailerKyc(
   id: string,
   status: "approved" | "rejected",
