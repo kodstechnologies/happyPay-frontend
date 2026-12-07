@@ -1074,7 +1074,8 @@ export default function AdminRetailerDetails() {
             Edit Profile
           </button>
 
-          {selected.adminApproved !== "approved" ? (
+          {selected.adminApproved !== "approved" &&
+            selected.adminApproved !== "rejected" && (
             <button
               onClick={handleApproveRetailer}
               disabled={actionLoading || !areAllDocumentsApproved}
@@ -1088,7 +1089,10 @@ export default function AdminRetailerDetails() {
               <CheckCircle className="h-4 w-4" />
               Approve Retailer
             </button>
-          ) : (
+          )}
+
+          {selected.adminApproved !== "approved" &&
+            selected.adminApproved !== "rejected" && (
             <button
               onClick={() => {
                 setIsRejectingRetailer(true);
@@ -1101,22 +1105,6 @@ export default function AdminRetailerDetails() {
             >
               <XCircle className="h-4 w-4" />
               Reject Retailer
-            </button>
-          )}
-
-          {selected.adminApproved === "rejected" && (
-            <button
-              onClick={handleApproveRetailer}
-              disabled={actionLoading || !areAllDocumentsApproved}
-              title={
-                !areAllDocumentsApproved
-                  ? `All ${TOTAL_REQUIRED_DOCUMENTS} KYC documents must be approved before re-approving retailer (${docCounts.approved}/${TOTAL_REQUIRED_DOCUMENTS} approved)`
-                  : "Re-Approve Retailer"
-              }
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <CheckCircle className="h-3.5 w-3.5" />
-              Re-Approve Retailer
             </button>
           )}
 
