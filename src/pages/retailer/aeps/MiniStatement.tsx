@@ -67,8 +67,20 @@ const MiniStatement = ({
   const [statementData, setStatementData] = useState<MiniStatementData | null>(
     initialData || null
   );
+  // Provider returns txnType as "C"/"D" (sometimes "CR"/"DR" or "CREDIT"/"DEBIT").
+  // Normalize everything to "CR"/"DR" so credit/debit display and totals are correct.
+  const normalizeTxnType = (raw: unknown): "CR" | "DR" => {
+    const v = String(raw ?? "").trim().toUpperCase();
+    if (v === "C" || v === "CR" || v === "CREDIT") return "CR";
+    if (v === "D" || v === "DR" || v === "DEBIT") return "DR";
+    return "DR";
+  };
+
+  const normalizeTransactions = (list: MiniStatementItem[] | undefined): MiniStatementItem[] =>
+    (list || []).map((t) => ({ ...t, txnType: normalizeTxnType(t.txnType) }));
+
   const [transactions, setTransactions] = useState<MiniStatementItem[]>(
-    initialData?.mini_statement || []
+    normalizeTransactions(initialData?.mini_statement)
   );
   const [error, setError] = useState("");
   const [copiedTxnId, setCopiedTxnId] = useState(false);
@@ -79,7 +91,7 @@ const MiniStatement = ({
     setPrevInitialData(initialData);
     if (initialData) {
       setStatementData(initialData);
-      setTransactions(initialData.mini_statement || []);
+      setTransactions(normalizeTransactions(initialData.mini_statement));
       setShowReceipt(true);
     }
   }
@@ -133,7 +145,7 @@ const MiniStatement = ({
     if (Array.isArray(list) && list.length > 0) {
       return list.map((item) => ({
         date: String(item.date || ""),
-        txnType: String(item.txnType || item.type || "DR").toUpperCase(),
+        txnType: normalizeTxnType(item.txnType ?? item.type),
         amount: String(item.amount || "0.00"),
         narration: String(item.narration || item.description || "Bank Transaction"),
       }));
