@@ -2009,9 +2009,12 @@ const handleConfirmAmount = async () => {
         bioKycReferenceKey ||
         getEffectiveReferenceKey() ||
         "";
-      if (!outletId || !referenceKey) {
+      // referenceKey is intentionally not required here — the backend
+      // resolves it from AepsEkyc or fetches one from the provider via
+      // resolveAepsReferenceKey in sendOtpController.
+      if (!outletId) {
         throw new Error(
-          "Outlet ID or Reference key is missing. Please complete eKYC first."
+          "Outlet ID is missing. Please complete eKYC / onboard to AEPS first."
         );
       }
 
