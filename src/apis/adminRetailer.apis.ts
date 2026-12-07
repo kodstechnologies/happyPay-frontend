@@ -251,3 +251,9 @@ export function assignRetailerToDistributorApi(
     )
     .then(unwrap);
 }
+
+export function deleteAdminRetailer(id: string) {
+  return api
+    .delete<Envelope<{ deleted: boolean; id: string }>>(`/api/admin/retailers/${id}`)
+    .then(unwrap);
+}
