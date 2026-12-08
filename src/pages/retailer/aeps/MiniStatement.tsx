@@ -5,6 +5,7 @@ import { miniStatement, parsePidXml, type MiniStatementResult, type Envelope } f
 import { ensureConfirmedLocation } from "../../../utils/geolocation";
 import { getToken } from "../../../utils/auth";
 import { useAuth } from "../../../context/AuthContext";
+import CashbackReceivedModal, { type CashbackInfo } from "./CashbackReceivedModal";
 import {
   Fingerprint,
   ArrowLeft,
@@ -19,6 +20,7 @@ import {
   Calendar,
   Receipt,
   CheckCircle2,
+  Gift,
 } from "lucide-react";
 
 export interface MiniStatementItem {
@@ -35,6 +37,7 @@ export interface MiniStatementData {
   bankrrn?: string;
   txnid?: string;
   mini_statement?: MiniStatementItem[];
+  cashback?: CashbackInfo;
   [key: string]: unknown;
 }
 
@@ -47,6 +50,7 @@ export interface MiniStatementProps {
   } | null;
   selectedDevicePort: number | null;
   initialData?: MiniStatementData | null;
+  cashback?: CashbackInfo | null;
   onBack: () => void;
   onNewTransaction?: () => void;
 }
@@ -57,6 +61,7 @@ const MiniStatement = ({
   selectedBank,
   selectedDevicePort,
   initialData,
+  cashback: cashbackProp = null,
   onBack,
   onNewTransaction,
 }: MiniStatementProps) => {
@@ -67,6 +72,11 @@ const MiniStatement = ({
   const [statementData, setStatementData] = useState<MiniStatementData | null>(
     initialData || null
   );
+  const [cashbackInfo, setCashbackInfo] = useState<CashbackInfo | null>(
+    cashbackProp || (initialData?.cashback as CashbackInfo | undefined) || null
+  );
+  // Parent shows the first success modal; this page opens its own on refetch / banner tap.
+  const [showCashbackModal, setShowCashbackModal] = useState(false);
   // Provider returns txnType as "C"/"D" (sometimes "CR"/"DR" or "CREDIT"/"DEBIT").
   // Normalize everything to "CR"/"DR" so credit/debit display and totals are correct.
   const normalizeTxnType = (raw: unknown): "CR" | "DR" => {
@@ -85,7 +95,7 @@ const MiniStatement = ({
   const [error, setError] = useState("");
   const [copiedTxnId, setCopiedTxnId] = useState(false);
 
-  // Sync initialData if updated from parent
+  // Sync initialData / cashback if updated from parent
   const [prevInitialData, setPrevInitialData] = useState(initialData);
   if (initialData !== prevInitialData) {
     setPrevInitialData(initialData);
@@ -93,6 +103,17 @@ const MiniStatement = ({
       setStatementData(initialData);
       setTransactions(normalizeTransactions(initialData.mini_statement));
       setShowReceipt(true);
+      if (initialData.cashback) {
+        setCashbackInfo(initialData.cashback as CashbackInfo);
+      }
+    }
+  }
+
+  const [prevCashbackProp, setPrevCashbackProp] = useState(cashbackProp);
+  if (cashbackProp !== prevCashbackProp) {
+    setPrevCashbackProp(cashbackProp);
+    if (cashbackProp) {
+      setCashbackInfo(cashbackProp);
     }
   }
 
@@ -220,8 +241,33 @@ const MiniStatement = ({
       setStatementData(resultData as MiniStatementData);
       setShowReceipt(true);
 
-      // Display wallet balance if available in response
-      if (result.data?.wallet) {
+      const rawCashback = (result.data?.cashback || resultData.cashback) as CashbackInfo | undefined;
+      if (rawCashback) {
+        const parsed: CashbackInfo = {
+          credited: Boolean(rawCashback.credited),
+          amount: Number(rawCashback.amount || 0),
+          planId: rawCashback.planId ?? null,
+          planName: rawCashback.planName ?? null,
+          reason: rawCashback.reason ?? null,
+          transactionId: rawCashback.transactionId ?? null,
+          walletBalance:
+            rawCashback.walletBalance ??
+            result.data?.wallet?.availableBalance ??
+            result.data?.wallet?.balance ??
+            null,
+        };
+        setCashbackInfo(parsed);
+        setShowCashbackModal(true);
+
+        if (parsed.credited && parsed.amount > 0) {
+          showToast(
+            "success",
+            `Mini statement fetched. Cashback ₹${parsed.amount.toFixed(2)} credited to wallet.`
+          );
+        } else {
+          showToast("success", "Mini statement fetched successfully!");
+        }
+      } else if (result.data?.wallet) {
         const wallet = result.data.wallet;
         const balance = wallet.availableBalance || wallet.balance || 0;
         showToast("success", `Mini statement fetched successfully. Wallet balance: ₹${balance.toFixed(2)}`);
@@ -374,6 +420,38 @@ const MiniStatement = ({
 
           {/* Statement Content */}
           <div className="p-5 sm:p-7 space-y-6">
+            {cashbackInfo?.credited && cashbackInfo.amount > 0 ? (
+              <button
+                type="button"
+                onClick={() => setShowCashbackModal(true)}
+                className="print:hidden w-full rounded-2xl border border-emerald-200 bg-gradient-to-r from-emerald-50 to-teal-50 px-4 py-3.5 text-left shadow-sm transition hover:border-emerald-300 hover:shadow"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
+                    <Gift className="h-5 w-5" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-emerald-700">
+                      Cashback Received
+                    </p>
+                    <p className="mt-0.5 text-base font-extrabold text-emerald-900">
+                      ₹{Number(cashbackInfo.amount).toLocaleString("en-IN", {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}{" "}
+                      credited to your wallet
+                    </p>
+                    {cashbackInfo.planName ? (
+                      <p className="mt-0.5 truncate text-xs text-emerald-700/80">
+                        From plan: {cashbackInfo.planName}
+                      </p>
+                    ) : null}
+                  </div>
+                  <span className="text-xs font-semibold text-emerald-700">View</span>
+                </div>
+              </button>
+            ) : null}
+
             {/* Quick Summary Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 print:hidden">
               <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3.5 flex items-center justify-between">
@@ -542,6 +620,15 @@ const MiniStatement = ({
             </div>
           </div>
         </div>
+
+        <CashbackReceivedModal
+          open={showCashbackModal}
+          cashback={cashbackInfo}
+          serviceLabel="Mini Statement"
+          continueLabel="View Statement"
+          onClose={() => setShowCashbackModal(false)}
+          onContinue={() => setShowCashbackModal(false)}
+        />
       </div>
     );
   }

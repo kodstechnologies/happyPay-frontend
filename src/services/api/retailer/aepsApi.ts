@@ -320,6 +320,16 @@ export interface VerifyTfaResult {
   [key: string]: unknown;
 }
 
+export interface MiniStatementCashback {
+  credited: boolean;
+  amount: number;
+  planId?: string | null;
+  planName?: string | null;
+  reason?: string | null;
+  transactionId?: string | null;
+  walletBalance?: number | null;
+}
+
 export interface MiniStatementResult {
   wallet?: {
     walletId: string;
@@ -336,6 +346,7 @@ export interface MiniStatementResult {
     balanceAfter: number;
     [key: string]: unknown;
   };
+  cashback?: MiniStatementCashback;
   [key: string]: unknown;
 }
 

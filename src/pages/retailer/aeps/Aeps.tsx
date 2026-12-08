@@ -3,6 +3,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { rdService } from "../../../utils/rdService";
 import { getDeviceInfo } from "../../../apis/bioKyc";
 import MiniStatement, { type MiniStatementData } from "./MiniStatement";
+import CashbackReceivedModal, { type CashbackInfo } from "./CashbackReceivedModal";
 import {
   ArrowLeft,
   ArrowRight,
@@ -1208,6 +1209,8 @@ const [receiptData, setReceiptData] =
 
 const [showMiniStatement, setShowMiniStatement] = useState(false);
 const [miniStatementResult, setMiniStatementResult] = useState<MiniStatementData | null>(null);
+const [showCashbackModal, setShowCashbackModal] = useState(false);
+const [cashbackInfo, setCashbackInfo] = useState<CashbackInfo | null>(null);
 const [copiedReceiptTxnId, setCopiedReceiptTxnId] = useState(false);
 
 /*
@@ -1730,16 +1733,35 @@ const startBiometric = async (
 
         setMiniStatementResult(resultData as MiniStatementData);
 
-        // Display wallet balance if available in response
-        if (result.data?.wallet) {
-          const wallet = result.data.wallet;
-          const balance = wallet.availableBalance || wallet.balance || 0;
-          showToast("success", `Mini statement fetched successfully. You received ₹1 cashback! Wallet balance: ₹${balance.toFixed(2)}`);
-        } else {
-          showToast("success", "Mini statement fetched successfully. You received ₹1 cashback!");
-        }
+        const rawCashback = (result.data?.cashback || resultData.cashback) as CashbackInfo | undefined;
+        const parsedCashback: CashbackInfo | null = rawCashback
+          ? {
+              credited: Boolean(rawCashback.credited),
+              amount: Number(rawCashback.amount || 0),
+              planId: rawCashback.planId ?? null,
+              planName: rawCashback.planName ?? null,
+              reason: rawCashback.reason ?? null,
+              transactionId: rawCashback.transactionId ?? null,
+              walletBalance:
+                rawCashback.walletBalance ??
+                result.data?.wallet?.availableBalance ??
+                result.data?.wallet?.balance ??
+                null,
+            }
+          : null;
 
+        setCashbackInfo(parsedCashback);
+        setShowCashbackModal(Boolean(parsedCashback?.credited && parsedCashback.amount > 0));
         setShowMiniStatement(true);
+
+        if (parsedCashback?.credited && parsedCashback.amount > 0) {
+          showToast(
+            "success",
+            `Mini statement fetched. Cashback ₹${parsedCashback.amount.toFixed(2)} credited to wallet.`
+          );
+        } else {
+          showToast("success", "Mini statement fetched successfully.");
+        }
       } catch (error) {
         console.error("Mini statement failed:", error);
         notifyServiceError(getErrorMessage(error, "Failed to fetch mini statement"));
@@ -4286,22 +4308,37 @@ const handleConfirmAmount = async () => {
       return null;
     }
     return (
-      <MiniStatement
-        customerMobile={customerMobile}
-        customerAadhaar={customerAadhaar}
-        selectedBank={selectedBank ? { ...selectedBank, iin: selectedBank.iin ?? undefined } : selectedBank}
-        selectedDevicePort={selectedDevicePort}
-        initialData={miniStatementResult}
-        onBack={() => {
-          setShowMiniStatement(false);
-          setMiniStatementResult(null);
-        }}
-        onNewTransaction={() => {
-          setShowMiniStatement(false);
-          setMiniStatementResult(null);
-          handleStartNewTransaction();
-        }}
-      />
+      <>
+        <MiniStatement
+          customerMobile={customerMobile}
+          customerAadhaar={customerAadhaar}
+          selectedBank={selectedBank ? { ...selectedBank, iin: selectedBank.iin ?? undefined } : selectedBank}
+          selectedDevicePort={selectedDevicePort}
+          initialData={miniStatementResult}
+          cashback={cashbackInfo}
+          onBack={() => {
+            setShowMiniStatement(false);
+            setMiniStatementResult(null);
+            setShowCashbackModal(false);
+            setCashbackInfo(null);
+          }}
+          onNewTransaction={() => {
+            setShowMiniStatement(false);
+            setMiniStatementResult(null);
+            setShowCashbackModal(false);
+            setCashbackInfo(null);
+            handleStartNewTransaction();
+          }}
+        />
+        <CashbackReceivedModal
+          open={showCashbackModal}
+          cashback={cashbackInfo}
+          serviceLabel="Mini Statement"
+          continueLabel="View Statement"
+          onClose={() => setShowCashbackModal(false)}
+          onContinue={() => setShowCashbackModal(false)}
+        />
+      </>
     );
   }
 
