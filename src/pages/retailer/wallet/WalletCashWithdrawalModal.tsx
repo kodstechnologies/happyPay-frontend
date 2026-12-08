@@ -359,8 +359,8 @@ export default function WalletCashWithdrawalModal({
       return;
     }
 
-    // Step 1: Handle OTP if Amount > ₹5,000
-    if (numericAmount > 5000 && !verifiedOtp && step !== "otp") {
+    // Step 1: Handle OTP if Amount > ₹4,000
+    if (numericAmount > 4000 && !verifiedOtp && step !== "otp") {
       setIsProcessing(true);
       setProcessingMessage("Sending OTP to customer's Aadhaar-linked mobile...");
       try {
@@ -369,12 +369,15 @@ export default function WalletCashWithdrawalModal({
 
         const otpRes = await sendAepsOtp({
           outlet_id: outletId,
-          referenceKey: refKey,
+          referenceKey: refKey || null,
           latitude: coords.latitude,
           longitude: coords.longitude,
           aadhaar: cleanAadhaar,
           MobileNumber: cleanMobile,
-          bankiin: selectedBank.iin,
+          ...(selectedBank.iin ? { bankiin: selectedBank.iin } : {}),
+          ...((selectedBank as { _id?: string })._id
+            ? { bankMasterId: (selectedBank as { _id?: string })._id }
+            : {}),
           amount: numericAmount,
         });
 
@@ -443,7 +446,7 @@ export default function WalletCashWithdrawalModal({
 
       const payload: CashWithdrawalPayload = {
         outlet_id: outletId,
-        referenceKey: numericAmount <= 5000 ? null : finalRefKey,
+        referenceKey: numericAmount <= 4000 ? null : finalRefKey,
         latitude: coords.latitude,
         longitude: coords.longitude,
         aadhaar: cleanAadhaar,
@@ -797,17 +800,17 @@ export default function WalletCashWithdrawalModal({
                   ))}
                 </div>
 
-                {Number(amount) > 5000 && (
+                {Number(amount) > 4000 && (
                   <p className="mt-2 inline-flex items-center gap-1.5 text-xs text-amber-600 font-medium">
                     <LockKeyhole className="h-3.5 w-3.5" />
-                    NPCI Rule: Withdrawals above ₹5,000 require customer mobile OTP.
+                    NPCI Rule: Withdrawals above ₹4,000 require customer mobile OTP.
                   </p>
                 )}
               </div>
             </div>
           )}
 
-          {/* STEP: OTP VERIFICATION (For amounts > ₹5,000) */}
+          {/* STEP: OTP VERIFICATION (For amounts > ₹4,000) */}
           {step === "otp" && (
             <div className="py-4 space-y-5 text-center">
               <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-purple-50 text-[#7c3aed]">
@@ -974,7 +977,7 @@ export default function WalletCashWithdrawalModal({
               className="inline-flex items-center gap-2 rounded-xl bg-[#7c3aed] px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#6d28d9] disabled:opacity-50 active:scale-[0.98]"
             >
               <Fingerprint className="h-4 w-4" />
-              {Number(amount) > 5000 ? "Proceed with OTP" : "Scan Finger & Recharge"}
+              {Number(amount) > 4000 ? "Proceed with OTP" : "Scan Finger & Recharge"}
             </button>
           </div>
         )}

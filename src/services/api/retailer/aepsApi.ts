@@ -422,12 +422,12 @@ export interface CashWithdrawalPayload extends AepsServicePayload {
 
 export interface SendAepsOtpPayload {
   outlet_id: string;
-  referenceKey: string;
+  referenceKey?: string | null;
   latitude: string;
   longitude: string;
   aadhaar: string;
   MobileNumber: string;
-  bankiin: string;
+  bankiin?: string;
   amount: number;
   bankMasterId?: string;
 }

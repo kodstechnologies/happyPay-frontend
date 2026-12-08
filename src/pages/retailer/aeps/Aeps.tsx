@@ -1648,10 +1648,10 @@ const startBiometric = async (
   setIsProcessing(true);
 
   try {
-    // Pass OTP to RD Service PidOptions if withdrawal amount > 5000 (UIDAI / AEPS 2FA standard)
+    // Pass OTP to RD Service PidOptions if withdrawal amount > 4000 (UIDAI / AEPS 2FA standard)
     const otpForCapture =
       (serviceId === "cash-withdrawal" || serviceId === "balance-withdrawal") &&
-        withdrawalAmount > 5000
+        withdrawalAmount > 4000
         ? (verifiedOtp || otp || undefined)
         : undefined;
 
@@ -1756,10 +1756,9 @@ const startBiometric = async (
       setServiceFetchingMessage(`Processing cash withdrawal of ₹${withdrawalAmount.toLocaleString("en-IN")} with ${bankName}...`);
       try {
         const refKeyToUse =
-          withdrawalAmount > 5000
-            ? (otpReferenceKey || null)
+          withdrawalAmount > 4000
+            ? (otpReferenceKey || getEffectiveReferenceKey() || null)
             : null;
-        // (authUser?.AepsEkyc?.referenceKey || undefined)
         const basePayload = await prepareAepsPayload(pidData, refKeyToUse);
         const payload: CashWithdrawalPayload = {
           ...basePayload,
@@ -1833,8 +1832,8 @@ const startBiometric = async (
         setServiceFetchingMessage(`Step 2: Authorizing withdrawal of ₹${withdrawalAmount.toLocaleString("en-IN")} with ${bankName}...`);
         try {
           const refKeyToUse =
-            withdrawalAmount > 5000
-              ? (otpReferenceKey || null)
+            withdrawalAmount > 4000
+              ? (otpReferenceKey || getEffectiveReferenceKey() || null)
               : null;
           const basePayload = await prepareAepsPayload(pidData, refKeyToUse);
           const payload: CashWithdrawalPayload = {
@@ -1988,9 +1987,9 @@ const handleConfirmAmount = async () => {
   }
 
   /*
-   * More than ₹5,000 requires OTP first.
+   * More than ₹4,000 requires OTP first.
    */
-  if (withdrawalAmount > 5000) {
+  if (withdrawalAmount > 4000) {
     setOtp("");
     setOtpReferenceKey("");
     setIsProcessing(true);
@@ -2020,14 +2019,19 @@ const handleConfirmAmount = async () => {
 
       const coords = await ensureConfirmedLocation();
 
+      if (!selectedBank?.iin && !selectedBank?._id) {
+        throw new Error("Please select a customer bank before withdrawing above ₹4,000.");
+      }
+
       const otpResponse = await sendAepsOtp({
         outlet_id: outletId,
-        referenceKey,
+        referenceKey: referenceKey || null,
         latitude: coords.latitude,
         longitude: coords.longitude,
         aadhaar: customerAadhaar,
         MobileNumber: customerMobile,
-        bankiin: selectedBank?.iin || "",
+        ...(selectedBank?.iin ? { bankiin: selectedBank.iin } : {}),
+        ...(selectedBank?._id ? { bankMasterId: selectedBank._id } : {}),
         amount: withdrawalAmount,
       });
 
@@ -2053,6 +2057,7 @@ const handleConfirmAmount = async () => {
         (responseData?.referenceKey as string) ||
         (responseData?.reference_key as string) ||
         (responseData?.refKey as string) ||
+        referenceKey ||
         "";
 
       console.log("OTP Send Response:", otpResponse, "Captured sessionRefKey:", sessionRefKey);
@@ -2072,7 +2077,7 @@ const handleConfirmAmount = async () => {
     }
 
     /*
-     * ₹5,000 or below:
+     * ₹4,000 or below:
      * biometric directly.
      */
     setModalType("biometric");
@@ -3588,9 +3593,9 @@ const handleConfirmAmount = async () => {
       "cash-withdrawal"
     ) {
       title =
-        withdrawalAmount > 5000
-          ? "Biometric Authentication (> ₹5,000)"
-          : "Biometric Authentication (≤ ₹5,000)";
+        withdrawalAmount > 4000
+          ? "Biometric Authentication (> ₹4,000)"
+          : "Biometric Authentication (≤ ₹4,000)";
       hint = `Place finger to withdraw ₹${withdrawalAmount.toLocaleString("en-IN")}`;
     }
 
@@ -3641,7 +3646,7 @@ const handleConfirmAmount = async () => {
     }
 
     const isDeposit = selectedService === "cash-deposit";
-    const requiresOtp = !isDeposit && withdrawalAmount > 5000;
+    const requiresOtp = !isDeposit && withdrawalAmount > 4000;
     const isBalanceWithdrawal = selectedService === "balance-withdrawal";
     const hasFetchedBalance = isBalanceWithdrawal && fetchedBalance !== null;
     const isZeroBalance = hasFetchedBalance && fetchedBalance <= 0;
@@ -3671,7 +3676,7 @@ const handleConfirmAmount = async () => {
           <p className="mt-2 text-base text-slate-600 sm:text-lg">
             {isDeposit
               ? "Customer fingerprint will be validated to deposit cash"
-              : "Amounts above ₹5,000 require Mobile OTP + Biometric validation"}
+              : "Amounts above ₹4,000 require Mobile OTP + Biometric validation"}
           </p>
 
           {hasFetchedBalance && (
@@ -3769,7 +3774,7 @@ const handleConfirmAmount = async () => {
               <LockKeyhole className="mt-1 h-7 w-7 shrink-0 text-[#172033]" />
 
               <p className="text-base font-semibold text-[#172033] sm:text-lg">
-                Amount is &gt; ₹5,000: Both
+                Amount is &gt; ₹4,000: Both
                 Customer OTP and Fingerprint
                 will be required.
               </p>
@@ -3779,7 +3784,7 @@ const handleConfirmAmount = async () => {
               <Fingerprint className="mt-1 h-7 w-7 shrink-0 text-[#172033]" />
 
               <p className="text-base font-semibold text-[#172033] sm:text-lg">
-                Amount is ≤ ₹5,000: Only
+                Amount is ≤ ₹4,000: Only
                 Fingerprint Biometric will be
                 required.
               </p>
@@ -3851,7 +3856,7 @@ const handleConfirmAmount = async () => {
 
           <p className="mt-7 text-base leading-7 text-slate-600 sm:text-lg">
             As per AEPS security rules,
-            transactions exceeding ₹5,000
+            transactions exceeding ₹4,000
             require OTP verification.
           </p>
 
