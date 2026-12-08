@@ -135,7 +135,7 @@ export default function AdminFundRequest() {
   };
 
   const exportToExcel = () => {
-    const headers = ["Date", "Retailer Name", "Mobile", "Email", "Amount", "Payment Mode", "Bank", "Status", "Notes"];
+    const headers = ["Date", "Retailer Name", "Mobile", "Email", "Amount", "Payment Mode", "Bank", "Status", "Notes", "Rejection Reason", "Admin Notes"];
     const rows = filteredRequests.map((request) => [
       new Date(request.createdAt).toLocaleDateString(),
       `${request.userId?.firstName || ""} ${request.userId?.lastName || ""}`,
@@ -146,6 +146,8 @@ export default function AdminFundRequest() {
       String(request.bankDetails?.bank || request.bank || ""),
       String(request.status || ""),
       String(request.notes || ""),
+      String(request.rejectionReason || ""),
+      String(request.adminNotes || ""),
     ]);
 
     const csvContent = [
