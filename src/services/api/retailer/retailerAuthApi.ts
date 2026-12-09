@@ -654,6 +654,8 @@ export interface UpiEkycData {
   merchantId: string | null;
   eKYCStatus: string | null;
   eKYCRejectionReason?: string | null;
+  otpVerified?: boolean;
+  sellerOnboarded?: boolean;
 }
 
 export interface RetailerUser {

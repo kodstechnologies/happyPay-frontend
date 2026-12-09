@@ -18,6 +18,8 @@ import { getGeolocationCoordinates } from "../../../utils/geolocation";
 import {
   initiateUpiCashpointPaymentApi,
   merchantRegisterApi,
+  merchantRegistrationSendOtpApi,
+  merchantRegistrationVerifyApi,
   merchantEkycApi,
   sellerOnboardingApi,
   confirmPaymentApi,
@@ -33,14 +35,15 @@ interface UpiCashPointProps {
 
 /**
  * Screens within the UPI Cashpoint flow — strictly in order:
- *   REGISTER → EKYC → SELLER_ONBOARDING → PAYMENT → RECEIPT
+ *   REGISTER → OTP → EKYC → SELLER_ONBOARDING → PAYMENT → RECEIPT
  */
 type Screen =
   | "REGISTER"           // Step 1 – trigger merchant registration
-  | "EKYC"               // Step 2 – complete biometric eKYC with pidData
-  | "SELLER_ONBOARDING"  // Step 3 – seller onboarding after eKYC
-  | "PAYMENT"            // Step 4 – amount entry + QR generation
-  | "RECEIPT";           // Step 5 – success receipt
+  | "OTP"                // Step 2 – verify registration OTP
+  | "EKYC"               // Step 3 – complete biometric eKYC with pidData
+  | "SELLER_ONBOARDING"  // Step 4 – seller onboarding after eKYC
+  | "PAYMENT"            // Step 5 – amount entry + QR generation
+  | "RECEIPT";           // Step 6 – success receipt
 
 const MERCHANT_ID_KEY = "upiCashpoint_merchantId";
 
@@ -48,6 +51,7 @@ const MERCHANT_ID_KEY = "upiCashpoint_merchantId";
 
 const ONBOARDING_STEPS: { key: Screen; label: string }[] = [
   { key: "REGISTER",          label: "Register" },
+  { key: "OTP",               label: "OTP" },
   { key: "EKYC",              label: "eKYC" },
   { key: "SELLER_ONBOARDING", label: "Onboarding" },
 ];
@@ -64,10 +68,26 @@ const UpiCashPoint: React.FC<UpiCashPointProps> = ({ onBack }) => {
   // Check whether merchant is already registered and eKYC completed on server
   const serverMerchantId = user?.UpiEkyc?.merchantId ?? null;
   const isServerEkycCompleted = user?.UpiEkyc?.eKYCStatus === "COMPLETED";
+  const isServerOtpVerified = user?.UpiEkyc?.otpVerified === true;
+  const isServerSellerOnboarded = user?.UpiEkyc?.sellerOnboarded === true;
 
   const resolvedMerchantId = serverMerchantId || localStorage.getItem(MERCHANT_ID_KEY) || "";
 
   const [merchantId, setMerchantId] = useState<string>(resolvedMerchantId);
+
+  // OTP verified state
+  const [isOtpVerified, setIsOtpVerified] = useState<boolean>(() => {
+    if (isServerOtpVerified) return true;
+    if (resolvedMerchantId) {
+      return sessionStorage.getItem(`upiCashpoint_otpVerified_${resolvedMerchantId}`) === "true";
+    }
+    return false;
+  });
+
+  // OTP screen state
+  const [otp, setOtp] = useState("");
+  const [sendingOtp, setSendingOtp] = useState(false);
+  const [verifyingOtp, setVerifyingOtp] = useState(false);
 
   // eKYC completed state
   const [isEkycCompleted, setIsEkycCompleted] = useState<boolean>(() => {
@@ -80,7 +100,7 @@ const UpiCashPoint: React.FC<UpiCashPointProps> = ({ onBack }) => {
 
   // Seller onboarding completed state
   const [isSellerOnboarded, setIsSellerOnboarded] = useState<boolean>(() => {
-    if (isServerEkycCompleted) return true; // if server says eKYC done, onboarding is done too
+    if (isServerSellerOnboarded) return true;
     if (resolvedMerchantId) {
       return sessionStorage.getItem(`upiCashpoint_sellerOnboarded_${resolvedMerchantId}`) === "true";
     }
@@ -92,14 +112,17 @@ const UpiCashPoint: React.FC<UpiCashPointProps> = ({ onBack }) => {
 
   // Calculate starting screen based on actual verification progress
   const getInitialScreen = (): Screen => {
-    if (isServerEkycCompleted || (resolvedMerchantId && sessionStorage.getItem(`upiCashpoint_sellerOnboarded_${resolvedMerchantId}`) === "true")) {
+    if (isServerSellerOnboarded || (resolvedMerchantId && sessionStorage.getItem(`upiCashpoint_sellerOnboarded_${resolvedMerchantId}`) === "true")) {
       return "PAYMENT";
     }
-    if (resolvedMerchantId) {
-      if (sessionStorage.getItem(`upiCashpoint_ekycCompleted_${resolvedMerchantId}`) === "true") {
-        return "SELLER_ONBOARDING";
-      }
+    if (isServerEkycCompleted || (resolvedMerchantId && sessionStorage.getItem(`upiCashpoint_ekycCompleted_${resolvedMerchantId}`) === "true")) {
+      return "SELLER_ONBOARDING";
+    }
+    if (isOtpVerified) {
       return "EKYC";
+    }
+    if (resolvedMerchantId) {
+      return "OTP";
     }
     return "REGISTER";
   };
@@ -167,7 +190,18 @@ const UpiCashPoint: React.FC<UpiCashPointProps> = ({ onBack }) => {
     setRrn("");
     setTimeLeft(180);
     setPidData("");
-    setScreen(isSellerOnboarded ? "PAYMENT" : isEkycCompleted ? "SELLER_ONBOARDING" : merchantId ? "EKYC" : "REGISTER");
+    setOtp("");
+    setScreen(
+      isSellerOnboarded
+        ? "PAYMENT"
+        : isEkycCompleted
+          ? "SELLER_ONBOARDING"
+          : isOtpVerified
+            ? "EKYC"
+            : merchantId
+              ? "OTP"
+              : "REGISTER"
+    );
   };
 
   // ── Step 1 – Merchant Registration ───────────────────────────────────────
@@ -191,14 +225,85 @@ const UpiCashPoint: React.FC<UpiCashPointProps> = ({ onBack }) => {
 
       saveMerchantId(id);
       setIsEkycCompleted(false);
+      setIsOtpVerified(false);
+      setOtp("");
 
       showToast("success", res.message || "Merchant registered successfully!");
-      // Proceed to Step 2: eKYC
-      setScreen("EKYC");
+
+      // Step 2: send registration OTP to the merchant's mobile
+      try {
+        await merchantRegistrationSendOtpApi({ merchantId: id });
+        showToast("info", "OTP sent to your registered mobile number.");
+      } catch (otpErr) {
+        showToast("error", otpErr, "Merchant registered, but OTP could not be sent. Use Resend OTP.");
+      }
+      setScreen("OTP");
     } catch (err) {
       showToast("error", err, "Merchant registration failed. Please try again.");
     } finally {
       setRegistering(false);
+    }
+  };
+
+  // ── Step 2 – Send / Resend Registration OTP ───────────────────────────────
+
+  const handleSendOtp = async () => {
+    if (!merchantId) {
+      showToast("error", "Merchant ID not found. Please register first.");
+      setScreen("REGISTER");
+      return;
+    }
+    setSendingOtp(true);
+    try {
+      await merchantRegistrationSendOtpApi({ merchantId });
+      showToast("success", "OTP sent successfully. Please check your mobile.");
+    } catch (err) {
+      showToast("error", err, "Failed to send OTP. Please try again.");
+    } finally {
+      setSendingOtp(false);
+    }
+  };
+
+  // ── Step 2 – Verify Registration OTP ─────────────────────────────────────
+
+  const handleVerifyOtp = async () => {
+    if (!merchantId) {
+      showToast("error", "Merchant ID not found. Please register first.");
+      setScreen("REGISTER");
+      return;
+    }
+    if (!otp.trim()) {
+      showToast("error", "Please enter the OTP sent to your mobile.");
+      return;
+    }
+
+    setVerifyingOtp(true);
+    try {
+      const res = await merchantRegistrationVerifyApi({ merchantId, otp: otp.trim() });
+      const resMsg = String(res.data?.msg || res.data?.message || res.message || "").trim();
+      const statusUpper = String(res.data?.status || "").toUpperCase();
+
+      const isVerified =
+        res.success !== false &&
+        statusUpper !== "ERROR" &&
+        statusUpper !== "FAILED" &&
+        res.data?.status !== false;
+
+      if (!isVerified) {
+        throw new Error(resMsg || "OTP verification failed. Please enter a valid OTP.");
+      }
+
+      setIsOtpVerified(true);
+      sessionStorage.setItem(`upiCashpoint_otpVerified_${merchantId}`, "true");
+      setOtp("");
+      showToast("success", resMsg || "OTP verified successfully!");
+
+      // Step 3: biometric eKYC
+      setScreen("EKYC");
+    } catch (err) {
+      showToast("error", err, "OTP verification failed. Please try again.");
+    } finally {
+      setVerifyingOtp(false);
     }
   };
 
@@ -230,29 +335,13 @@ const UpiCashPoint: React.FC<UpiCashPointProps> = ({ onBack }) => {
         // No physical device — fall through to mock
       }
 
-      // Mock fallback: no biometric device connected, generate mock PID XML
+      // No physical device connected — require real capture or manual paste
       if (!pidDataXml) {
-        const mockTs = new Date().toISOString();
-        const mockId = String(Date.now()).slice(-12);
-        setConnectedDevice("Mock Biometric Device");
-
-        pidDataXml = `<?xml version="1.0" encoding="UTF-8"?>
-<PidData>
-  <Resp errCode="0" errInfo="" fCount="1" fType="2" iCount="0" pCount="0" nmPoints="20" q="100" />
-  <DeviceInfo dpId="MOCK_DP_ID" rdsId="MOCK_RD_SERVICE" rdsVer="1.0" dc="MOCK_DC" mi="MOCK_DEVICE" mc="00:00:00:00:00:00" ts="${mockTs}">
-    <additional_info>
-      <Param name="srno" value="${mockId}" />
-    </additional_info>
-  </DeviceInfo>
-  <Skey ci="MOCK_CI">MOCK_SKEY_${mockId}</Skey>
-  <Hmac>MOCK_HMAC_${mockId}</Hmac>
-  <Data type="X">MOCK_PID_DATA_${mockId}</Data>
-  <Demo>
-    <Pi name="MOCK USER" mv="100" />
-  </Demo>
-</PidData>`;
-
-        showToast("info", "No physical scanner found — using mock fingerprint data for eKYC.");
+        showToast(
+          "error",
+          "No biometric scanner detected. Connect an RD Service device (Mantra, Morpho, SecuGen, Startek) or paste the PID XML manually."
+        );
+        return;
       }
 
       setPidData(pidDataXml);
@@ -269,6 +358,12 @@ const UpiCashPoint: React.FC<UpiCashPointProps> = ({ onBack }) => {
     if (!merchantId) {
       showToast("error", "Merchant ID not found. Please register first.");
       setScreen("REGISTER");
+      return;
+    }
+
+    if (!isOtpVerified) {
+      showToast("error", "Please verify the registration OTP first.");
+      setScreen("OTP");
       return;
     }
 
@@ -325,7 +420,7 @@ const UpiCashPoint: React.FC<UpiCashPointProps> = ({ onBack }) => {
         osType:            /Android/i.test(navigator.userAgent) ? "Android" : /iPhone|iPad/i.test(navigator.userAgent) ? "iOS" : "Web",
         appVersion:        "1.0.0",
         deviceFingerprint: `${navigator.userAgent}_${Date.now()}`,
-        ipaddress:         "0.0.0.0",   // server resolves real IP from request
+        // ipaddress omitted — backend resolves the real client IP from the request
         latitude:          String(coords.latitude),
         longitude:         String(coords.longitude),
       });
@@ -377,17 +472,20 @@ const UpiCashPoint: React.FC<UpiCashPointProps> = ({ onBack }) => {
       });
 
       const d = (response.data ?? {}) as Record<string, unknown>;
-      const txnId = String(d.txnid ?? d.orderid ?? d.txnId ?? `TXN${Date.now()}`);
+      const txnId = String(d.txnid ?? d.orderid ?? d.txnId ?? "");
       const returnedRrn = String(d.rrn ?? d.bankRefNum ?? "");
       const rawQr = String(d.qrString ?? d.qrCode ?? d.upiUri ?? d.intentUrl ?? "");
-      const resolvedQr =
-        rawQr.trim().length > 0
-          ? rawQr
-          : `upi://pay?pa=happypay@yesbank&pn=HappyPayCashpoint&am=${Number(amount).toFixed(2)}&cu=INR&tr=${txnId}&tn=UPICashpoint`;
+
+      if (!rawQr.trim()) {
+        throw new Error("Payment provider did not return a QR code. Please try again.");
+      }
+      if (!txnId) {
+        throw new Error("Payment provider did not return a transaction ID. Please try again.");
+      }
 
       setTransactionId(txnId);
       setRrn(returnedRrn);
-      setQrString(resolvedQr);
+      setQrString(rawQr);
       setTimeLeft(180);
       setShowQr(true);
 
@@ -578,7 +676,71 @@ const UpiCashPoint: React.FC<UpiCashPointProps> = ({ onBack }) => {
     )}
 
     {/* ══════════════════════════════════════════════════════════
-              SCREEN: EKYC  (Step 2)
+              SCREEN: OTP  (Step 2)
+          ══════════════════════════════════════════════════════════ */}
+    {screen === "OTP" && (
+      <div className="space-y-6 text-center">
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[#f3e8ff]">
+          <SmartphoneNfc className="h-8 w-8 text-[#7c3aed]" />
+        </div>
+
+        <div>
+          <h2 className="text-xl font-bold text-slate-900">
+            Verify Registration OTP
+          </h2>
+          <p className="mt-2 text-sm text-slate-500">
+            An OTP has been sent to your registered mobile number
+            {merchantId ? ` for merchant ID ${merchantId}` : ""}.
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-left">
+          <label htmlFor="upi-otp" className="text-xs font-bold text-slate-700">
+            Enter OTP <span className="text-red-500">*</span>
+          </label>
+          <input
+            id="upi-otp"
+            type="text"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={8}
+            value={otp}
+            onChange={(e) => setOtp(e.target.value.replace(/[^0-9]/g, ""))}
+            placeholder="Enter OTP"
+            className="mt-2 h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-center text-lg font-bold tracking-[0.3em] text-slate-900 outline-none transition focus:border-[#7c3aed] focus:ring-2 focus:ring-[#7c3aed]/10"
+          />
+        </div>
+
+        <button
+          type="button"
+          onClick={handleVerifyOtp}
+          disabled={verifyingOtp || !otp.trim()}
+          className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-[#7c3aed] text-base font-bold text-white shadow-md transition hover:bg-[#6d28d9] hover:shadow-lg disabled:opacity-50"
+        >
+          {verifyingOtp ? (
+            <><Loader2 className="h-5 w-5 animate-spin" /> Verifying…</>
+          ) : (
+            <><CheckCircle2 className="h-5 w-5" /> Verify OTP</>
+          )}
+        </button>
+
+        <button
+          type="button"
+          onClick={handleSendOtp}
+          disabled={sendingOtp}
+          className="flex items-center justify-center gap-2 text-sm font-bold text-[#7c3aed] transition hover:underline disabled:opacity-50"
+        >
+          {sendingOtp ? (
+            <><Loader2 className="h-4 w-4 animate-spin" /> Sending…</>
+          ) : (
+            <><RefreshCw className="h-4 w-4" /> Resend OTP</>
+          )}
+        </button>
+      </div>
+    )}
+
+    {/* ══════════════════════════════════════════════════════════
+              SCREEN: EKYC  (Step 3)
           ══════════════════════════════════════════════════════════ */}
     {screen === "EKYC" && (
       <div className="space-y-6">
@@ -724,10 +886,10 @@ const UpiCashPoint: React.FC<UpiCashPointProps> = ({ onBack }) => {
                       </p>
                       <button
                         type="button"
-                        onClick={() => setScreen(isEkycCompleted ? "SELLER_ONBOARDING" : "EKYC")}
+                        onClick={() => setScreen(isSellerOnboarded ? "PAYMENT" : isEkycCompleted ? "SELLER_ONBOARDING" : isOtpVerified ? "EKYC" : "OTP")}
                         className="mt-2 text-xs font-bold text-[#7c3aed] hover:underline"
                       >
-                        {isEkycCompleted ? "Complete Onboarding →" : "Complete eKYC →"}
+                        {isEkycCompleted ? "Complete Onboarding →" : isOtpVerified ? "Complete eKYC →" : "Verify OTP →"}
                       </button>
                     </div>
                   </div>

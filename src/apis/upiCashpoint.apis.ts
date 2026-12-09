@@ -251,7 +251,7 @@ export interface SellerOnboardingPayload {
   osType: string;
   appVersion: string;
   deviceFingerprint: string;
-  ipaddress: string;
+  ipaddress?: string; // optional — backend resolves the real client IP
   latitude: string | number;
   longitude: string | number;
 }
