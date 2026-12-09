@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { showToast } from "../../../utils/toast";
-import { Network, RefreshCw, UserPlus, Unlink, Loader2 } from "lucide-react";
+import { Network, RefreshCw, UserPlus, Unlink, Loader2, Eye } from "lucide-react";
 import {
   getDistributorMapping,
   assignRetailerToDistributorApi,
@@ -13,7 +14,7 @@ type DragPayload = { retailerId: string; name: string };
 
 // ─── Presentational components (declared outside render) ─────────────────────
 
-const RetailerChip = ({ r, saving }: { r: MappedRetailer; saving: boolean }) => (
+const RetailerChip = ({ r, saving, onView }: { r: MappedRetailer; saving: boolean; onView?: () => void }) => (
   <div
     draggable
     onDragStart={(e) => {
@@ -30,7 +31,22 @@ const RetailerChip = ({ r, saving }: { r: MappedRetailer; saving: boolean }) => 
         {r.retailerId ? ` • ${r.retailerId}` : ""}
       </p>
     </div>
-    {saving && <Loader2 className="h-3.5 w-3.5 animate-spin text-[#315bd1]" />}
+    <div className="flex shrink-0 items-center gap-1">
+      {onView && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onView();
+          }}
+          className="rounded-md p-1 text-slate-400 transition hover:bg-[#eef2ff] hover:text-[#315bd1]"
+          title="View retailer"
+        >
+          <Eye className="h-3.5 w-3.5" />
+        </button>
+      )}
+      {saving && <Loader2 className="h-3.5 w-3.5 animate-spin text-[#315bd1]" />}
+    </div>
   </div>
 );
 
@@ -41,10 +57,11 @@ interface DropZoneProps {
   onDragOver: (e: React.DragEvent) => void;
   onDragLeave: () => void;
   onDrop: (e: React.DragEvent) => void;
+  headerAction?: React.ReactNode;
   children: React.ReactNode;
 }
 
-const DropZone = ({ dropKey, label, isDragOver, onDragOver, onDragLeave, onDrop, children }: DropZoneProps) => (
+const DropZone = ({ dropKey, label, isDragOver, onDragOver, onDragLeave, onDrop, headerAction, children }: DropZoneProps) => (
   <div
     onDragOver={onDragOver}
     onDragLeave={onDragLeave}
@@ -52,7 +69,10 @@ const DropZone = ({ dropKey, label, isDragOver, onDragOver, onDragLeave, onDrop,
     className={`rounded-2xl border-2 border-dashed p-3 transition ${isDragOver ? "border-[#315bd1] bg-[#eef2ff]/60" : "border-slate-200 bg-slate-50/60"}`}
     data-drop-key={dropKey}
   >
-    <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">{label}</p>
+    <div className="mb-2 flex items-center justify-between gap-2">
+      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{label}</p>
+      {headerAction}
+    </div>
     <div className="flex flex-col gap-1.5">{children}</div>
   </div>
 );
@@ -60,6 +80,7 @@ const DropZone = ({ dropKey, label, isDragOver, onDragOver, onDragLeave, onDrop,
 // ─── Page ────────────────────────────────────────────────────────────────────
 
 export default function AdminDistributorMapping() {
+  const navigate = useNavigate();
   const [data, setData] = useState<DistributorMappingResponse>({ distributors: [], unassigned: [] });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState<string | null>(null);
@@ -153,7 +174,14 @@ export default function AdminDistributorMapping() {
             {data.unassigned.length === 0 && (
               <p className="py-6 text-center text-xs text-slate-400">No unassigned retailers</p>
             )}
-            {data.unassigned.map((r) => <RetailerChip key={r.id} r={r} saving={saving === r.id} />)}
+            {data.unassigned.map((r) => (
+              <RetailerChip
+                key={r.id}
+                r={r}
+                saving={saving === r.id}
+                onView={() => navigate(`/admin/retailers/${r.id}`)}
+              />
+            ))}
           </DropZone>
 
           {/* Distributors */}
@@ -164,11 +192,32 @@ export default function AdminDistributorMapping() {
               </div>
             )}
             {data.distributors.map((d: DistributorNode) => (
-              <DropZone key={d.id} {...zoneProps(d.id)} label={`${d.name} • ${d.retailers.length} retailer(s)`}>
+              <DropZone
+                key={d.id}
+                {...zoneProps(d.id)}
+                label={`${d.name} • ${d.retailers.length} retailer(s)`}
+                headerAction={
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/admin/retailers/${d.id}`)}
+                    className="rounded-md p-1 text-slate-400 transition hover:bg-[#eef2ff] hover:text-[#315bd1]"
+                    title="View distributor"
+                  >
+                    <Eye className="h-3.5 w-3.5" />
+                  </button>
+                }
+              >
                 {d.retailers.length === 0 && (
                   <p className="py-4 text-center text-xs text-slate-400">Drop retailers here</p>
                 )}
-                {d.retailers.map((r) => <RetailerChip key={r.id} r={r} saving={saving === r.id} />)}
+                {d.retailers.map((r) => (
+                  <RetailerChip
+                    key={r.id}
+                    r={r}
+                    saving={saving === r.id}
+                    onView={() => navigate(`/admin/retailers/${r.id}`)}
+                  />
+                ))}
               </DropZone>
             ))}
           </div>

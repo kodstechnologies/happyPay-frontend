@@ -83,6 +83,15 @@ export interface FundRequestStats {
 // ADMIN FUND REQUEST APIS
 // ============================================================
 
+export interface FundRequestMeta {
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
 /**
  * Get all fund requests (with optional filters)
  */
@@ -90,8 +99,15 @@ export function getAllFundRequests(filters?: {
   status?: "PENDING" | "APPROVED" | "REJECTED";
   userId?: string;
   retailerId?: string;
+  page?: number;
+  limit?: number;
 }) {
-  return api.get<ApiEnvelope<FundRequest[]>>("/api/v1/admin/fund-requests", { params: filters }).then(unwrap);
+  return api
+    .get<ApiEnvelope<FundRequest[]> & { meta?: FundRequestMeta | null }>(
+      "/api/v1/admin/fund-requests",
+      { params: filters }
+    )
+    .then((r) => r.data);
 }
 
 /**

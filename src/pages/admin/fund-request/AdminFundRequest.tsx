@@ -30,11 +30,15 @@ import {
   type FundRequestStats,
   type FundRequestBank,
   type FundRequestBankMeta,
+  type FundRequestMeta,
 } from "../../../services/api/admin/fundRequestApi";
 
 export default function AdminFundRequest() {
   const [fundRequests, setFundRequests] = useState<FundRequest[]>([]);
   const [loading, setLoading] = useState(true);
+  const REQUESTS_PAGE_LIMIT = 10;
+  const [requestsPage, setRequestsPage] = useState(1);
+  const [requestsMeta, setRequestsMeta] = useState<FundRequestMeta | null>(null);
   const [approvingId, setApprovingId] = useState<string | null>(null);
   const [rejectingId, setRejectingId] = useState<string | null>(null);
   const [rejectionReason, setRejectionReason] = useState("");
@@ -74,17 +78,22 @@ export default function AdminFundRequest() {
     try {
       setLoading(true);
       const status = filterStatus === "ALL" ? undefined : filterStatus;
-      const res = await getAllFundRequests({ status });
+      const res = await getAllFundRequests({
+        status,
+        page: requestsPage,
+        limit: REQUESTS_PAGE_LIMIT,
+      });
       if (res?.data) {
         setFundRequests(Array.isArray(res.data) ? res.data : []);
       }
+      setRequestsMeta(res?.meta ?? null);
     } catch (err: unknown) {
       console.error("Failed to fetch fund requests:", err);
       showToast("error", err, "Failed to load fund requests");
     } finally {
       setLoading(false);
     }
-  }, [filterStatus]);
+  }, [filterStatus, requestsPage]);
 
   // Filter and sort requests
   const filteredRequests = useMemo(() => {
@@ -182,11 +191,11 @@ export default function AdminFundRequest() {
     fetchStats();
   }, []);
 
-  // The status filter is applied server-side (passed to getAllFundRequests),
-  // so the list must be refetched whenever filterStatus changes.
+  // The status filter and page are applied server-side (passed to
+  // getAllFundRequests), so the list must be refetched whenever they change.
   useEffect(() => {
     fetchFundRequests();
-  }, [filterStatus]);
+  }, [fetchFundRequests]);
   /* eslint-enable react-hooks/exhaustive-deps, react-hooks/set-state-in-effect */
 
   const fetchBanks = useCallback(async (page: number) => {
@@ -478,7 +487,7 @@ export default function AdminFundRequest() {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => setFilterStatus("ALL")}
+            onClick={() => { setFilterStatus("ALL"); setRequestsPage(1); }}
             className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all duration-200 ${
               filterStatus === "ALL"
                 ? "bg-gradient-to-r from-[#315bd1] to-[#2a4cb8] text-white shadow-lg shadow-[#315bd1]/30"
@@ -489,7 +498,7 @@ export default function AdminFundRequest() {
           </button>
           <button
             type="button"
-            onClick={() => setFilterStatus("PENDING")}
+            onClick={() => { setFilterStatus("PENDING"); setRequestsPage(1); }}
             className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all duration-200 ${
               filterStatus === "PENDING"
                 ? "bg-gradient-to-r from-amber-500 to-amber-600 text-white shadow-lg shadow-amber-500/30"
@@ -500,7 +509,7 @@ export default function AdminFundRequest() {
           </button>
           <button
             type="button"
-            onClick={() => setFilterStatus("APPROVED")}
+            onClick={() => { setFilterStatus("APPROVED"); setRequestsPage(1); }}
             className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all duration-200 ${
               filterStatus === "APPROVED"
                 ? "bg-gradient-to-r from-emerald-500 to-emerald-600 text-white shadow-lg shadow-emerald-500/30"
@@ -511,7 +520,7 @@ export default function AdminFundRequest() {
           </button>
           <button
             type="button"
-            onClick={() => setFilterStatus("REJECTED")}
+            onClick={() => { setFilterStatus("REJECTED"); setRequestsPage(1); }}
             className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all duration-200 ${
               filterStatus === "REJECTED"
                 ? "bg-gradient-to-r from-rose-500 to-rose-600 text-white shadow-lg shadow-rose-500/30"
@@ -727,6 +736,33 @@ export default function AdminFundRequest() {
               </tbody>
             </table>
           </div>
+
+          {/* Pagination */}
+          {requestsMeta && requestsMeta.pagination.totalPages > 1 && (
+            <div className="flex items-center justify-between border-t border-slate-200 px-5 py-4">
+              <p className="text-xs text-slate-500">
+                Page {requestsMeta.pagination.page} of {requestsMeta.pagination.totalPages} • {requestsMeta.pagination.total} records
+              </p>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={requestsPage <= 1 || loading}
+                  onClick={() => setRequestsPage((p) => Math.max(1, p - 1))}
+                  className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 transition-all"
+                >
+                  Previous
+                </button>
+                <button
+                  type="button"
+                  disabled={requestsPage >= requestsMeta.pagination.totalPages || loading}
+                  onClick={() => setRequestsPage((p) => p + 1)}
+                  className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 transition-all"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
       </>
