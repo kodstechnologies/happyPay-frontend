@@ -25,17 +25,27 @@ export type MasterDataListResult = MasterDataItem[];
 // CATEGORIES
 // ============================================================
 
-export function getCategories() {
+export interface MasterDataQueryOptions {
+  /** When true, only active items are returned (server-side filter). */
+  activeOnly?: boolean;
+}
+
+const masterDataParams = (options?: MasterDataQueryOptions) => ({
+  limit: 100,
+  ...(options?.activeOnly ? { isActive: "true" } : {}),
+});
+
+export function getCategories(options?: MasterDataQueryOptions) {
   return api.get<ApiEnvelope<MasterDataListResult>>(
     "/api/v1/master-data/categories",
-    { params: { limit: 100 } }
+    { params: masterDataParams(options) }
   ).then(unwrap);
 }
 
-export function createCategory(name: string) {
+export function createCategory(name: string, isActive = true) {
   return api.post<ApiEnvelope<MasterDataItem>>(
     "/api/v1/master-data/categories",
-    { name }
+    { name, isActive }
   ).then(unwrap);
 }
 
@@ -56,17 +66,17 @@ export function deleteCategory(id: string) {
 // PROPERTY TYPES
 // ============================================================
 
-export function getPropertyTypes() {
+export function getPropertyTypes(options?: MasterDataQueryOptions) {
   return api.get<ApiEnvelope<MasterDataListResult>>(
     "/api/v1/master-data/property-types",
-    { params: { limit: 100 } }
+    { params: masterDataParams(options) }
   ).then(unwrap);
 }
 
-export function createPropertyType(name: string) {
+export function createPropertyType(name: string, isActive = true) {
   return api.post<ApiEnvelope<MasterDataItem>>(
     "/api/v1/master-data/property-types",
-    { name }
+    { name, isActive }
   ).then(unwrap);
 }
 
@@ -87,17 +97,17 @@ export function deletePropertyType(id: string) {
 // PROOF TYPES (Business Proof)
 // ============================================================
 
-export function getProofTypes() {
+export function getProofTypes(options?: MasterDataQueryOptions) {
   return api.get<ApiEnvelope<MasterDataListResult>>(
     "/api/v1/master-data/proof-types",
-    { params: { limit: 100 } }
+    { params: masterDataParams(options) }
   ).then(unwrap);
 }
 
-export function createProofType(name: string) {
+export function createProofType(name: string, isActive = true) {
   return api.post<ApiEnvelope<MasterDataItem>>(
     "/api/v1/master-data/proof-types",
-    { name }
+    { name, isActive }
   ).then(unwrap);
 }
 

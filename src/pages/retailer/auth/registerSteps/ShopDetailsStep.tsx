@@ -542,14 +542,17 @@ const ShopDetailsStep = forwardRef<ShopDetailsStepHandle, ShopDetailsStepProps>(
     const fetchMasterData = async () => {
       try {
         const [categoriesRes, propertyTypesRes, proofTypesRes] = await Promise.all([
-          getCategories(),
-          getPropertyTypes(),
-          getProofTypes(),
+          getCategories({ activeOnly: true }),
+          getPropertyTypes({ activeOnly: true }),
+          getProofTypes({ activeOnly: true }),
         ]);
         console.log("================", categories, propertyType, proofTypes)
-        setCategories(categoriesRes.filter(item => item.isActive));
-        setPropertyTypes(propertyTypesRes.filter(item => item.isActive));
-        setProofTypes(proofTypesRes.filter(item => item.isActive));
+        // Treat anything except an explicit false as active (missing field = active per DB default)
+        const isItemActive = (item: MasterDataItem) =>
+          String(item.isActive).toLowerCase() !== "false";
+        setCategories(categoriesRes.filter(isItemActive));
+        setPropertyTypes(propertyTypesRes.filter(isItemActive));
+        setProofTypes(proofTypesRes.filter(isItemActive));
       } catch (err: unknown) {
         console.error("Error fetching master data:", err);
         const msg = getApiErrorMessage(err, "Failed to load form options. Please refresh the page.");

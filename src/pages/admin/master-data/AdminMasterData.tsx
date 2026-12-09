@@ -132,7 +132,7 @@ export default function AdminMasterData() {
         await api.update(editingId, formData.name.trim(), formData.isActive);
         showToast("success", "Item updated successfully");
       } else {
-        await api.create(formData.name.trim());
+        await api.create(formData.name.trim(), formData.isActive);
         showToast("success", "Item created successfully");
       }
       setIsModalOpen(false);
