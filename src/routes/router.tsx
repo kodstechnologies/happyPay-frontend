@@ -47,6 +47,7 @@ import AdminSupport from "../pages/admin/support/AdminSupport";
 import AdminRetailers from "../pages/admin/retailers/AdminRetailers";
 import AdminRetailerDetails from "../pages/admin/retailers/AdminRetailerDetails";
 import AdminAuditLogs from "../pages/admin/audit/AdminAuditLogs";
+import AdminApiLogs from "../pages/admin/api-logs/AdminApiLogs";
 import AdminTransactions from "../pages/admin/transactions/AdminTransactions";
 import AdminCustomers from "../pages/admin/customers/AdminCustomers";
 import AdminCommissions from "../pages/admin/commissions/AdminCommissions";
@@ -117,6 +118,7 @@ const Router: RouteObject[] = [
           { path: "profile", element: <AdminProfile /> },
           { path: "support", element: <AdminSupport /> },
           { path: "audit-logs", element: <AdminAuditLogs /> },
+          { path: "api-logs", element: <AdminApiLogs /> },
           { path: "notifications", element: <AdminNotifications /> },
           { path: "send-notification", element: <SendNotification /> },
           { path: "plan-management", element: <AdminPlanManagement /> },

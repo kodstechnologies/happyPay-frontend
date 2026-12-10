@@ -8,6 +8,7 @@ const titles: Record<string, string> = {
   "/admin/dashboard": "Dashboard",
   "/admin/profile": "Admin Profile",
   "/admin/audit-logs": "Audit Logs",
+  "/admin/api-logs": "API Error Logs",
 };
 
 export default function AdminNavbar({ onOpenMobile }: { onOpenMobile: () => void }) {
