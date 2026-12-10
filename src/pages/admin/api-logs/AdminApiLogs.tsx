@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import {
-  Search, RefreshCw, ChevronLeft, ChevronRight, X,
+  Search, RefreshCw, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, X,
   AlertTriangle, User, Globe, Clock,
 } from "lucide-react";
 import {
@@ -11,7 +11,19 @@ import {
 } from "../../../services/api/admin/apiLogsApi";
 import { showToast } from "../../../utils/toast";
 
-const PAGE_SIZE = 20;
+const PAGE_SIZES = [10, 20, 50, 100];
+
+const getPageNumbers = (current: number, total: number): (number | "...")[] => {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+  const pages = new Set<number>([1, total, current - 1, current, current + 1]);
+  const sorted = [...pages].filter((p) => p >= 1 && p <= total).sort((a, b) => a - b);
+  const out: (number | "...")[] = [];
+  for (let i = 0; i < sorted.length; i++) {
+    if (i > 0 && sorted[i] - sorted[i - 1] > 1) out.push("...");
+    out.push(sorted[i]);
+  }
+  return out;
+};
 
 const roleBadge = (role?: string) => {
   const map: Record<string, string> = {
@@ -43,8 +55,9 @@ const JsonBlock = ({ title, data, accent }: { title: string; data: unknown; acce
 
 export default function AdminApiLogs() {
   const [items, setItems] = useState<ApiErrorLogItem[]>([]);
-  const [pagination, setPagination] = useState<ApiErrorLogPagination>({ page: 1, limit: PAGE_SIZE, total: 0, totalPages: 1 });
+  const [pagination, setPagination] = useState<ApiErrorLogPagination>({ page: 1, limit: 20, total: 0, totalPages: 1 });
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [statusCode, setStatusCode] = useState("");
@@ -57,7 +70,7 @@ export default function AdminApiLogs() {
     try {
       const res = await getApiErrorLogs({
         page: p,
-        limit: PAGE_SIZE,
+        limit: pageSize,
         search: search || undefined,
         statusCode: statusCode ? Number(statusCode) : undefined,
         role: role || undefined,
@@ -70,7 +83,7 @@ export default function AdminApiLogs() {
     } finally {
       setLoading(false);
     }
-  }, [page, search, statusCode, role]);
+  }, [page, pageSize, search, statusCode, role]);
 
   useEffect(() => {
     const t = setTimeout(() => void fetchLogs(1), 0);
@@ -198,29 +211,80 @@ export default function AdminApiLogs() {
         </div>
 
         {/* Pagination */}
-        {pagination.totalPages > 1 && (
-          <div className="flex items-center justify-between border-t border-slate-100 px-4 py-3">
+        <div className="flex flex-col gap-3 border-t border-slate-100 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
             <p className="text-xs text-slate-500">
-              Page {pagination.page} of {pagination.totalPages} · {pagination.total} logs
+              Page {pagination.page} of {Math.max(1, pagination.totalPages)} · {pagination.total} logs
             </p>
-            <div className="flex items-center gap-2">
-              <button
-                disabled={page <= 1 || loading}
-                onClick={() => { const p = page - 1; setPage(p); fetchLogs(p); }}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40"
+            <label className="flex items-center gap-1.5 text-xs text-slate-500">
+              Rows:
+              <select
+                value={pageSize}
+                onChange={(e) => {
+                  const size = Number(e.target.value);
+                  setPageSize(size);
+                  setPage(1);
+                  void fetchLogs(1);
+                }}
+                className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs outline-none focus:border-[#7c3aed]"
               >
-                <ChevronLeft className="h-4 w-4" />
-              </button>
-              <button
-                disabled={page >= pagination.totalPages || loading}
-                onClick={() => { const p = page + 1; setPage(p); fetchLogs(p); }}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40"
-              >
-                <ChevronRight className="h-4 w-4" />
-              </button>
-            </div>
+                {PAGE_SIZES.map((s) => (
+                  <option key={s} value={s}>{s}</option>
+                ))}
+              </select>
+            </label>
           </div>
-        )}
+          <div className="flex items-center gap-1.5">
+            <button
+              disabled={page <= 1 || loading}
+              onClick={() => { const p = 1; setPage(p); void fetchLogs(p); }}
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40"
+              title="First page"
+            >
+              <ChevronsLeft className="h-4 w-4" />
+            </button>
+            <button
+              disabled={page <= 1 || loading}
+              onClick={() => { const p = page - 1; setPage(p); void fetchLogs(p); }}
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            {getPageNumbers(page, Math.max(1, pagination.totalPages)).map((p, i) =>
+              p === "..." ? (
+                <span key={`ellipsis-${i}`} className="px-1 text-xs text-slate-400">…</span>
+              ) : (
+                <button
+                  key={p}
+                  disabled={loading}
+                  onClick={() => { setPage(p); void fetchLogs(p); }}
+                  className={`h-8 w-8 rounded-lg text-xs font-bold transition ${
+                    p === page
+                      ? "bg-[#7c3aed] text-white"
+                      : "border border-slate-200 text-slate-600 hover:bg-slate-50"
+                  } disabled:opacity-50`}
+                >
+                  {p}
+                </button>
+              )
+            )}
+            <button
+              disabled={page >= pagination.totalPages || loading}
+              onClick={() => { const p = page + 1; setPage(p); void fetchLogs(p); }}
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+            <button
+              disabled={page >= pagination.totalPages || loading}
+              onClick={() => { const p = pagination.totalPages; setPage(p); void fetchLogs(p); }}
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40"
+              title="Last page"
+            >
+              <ChevronsRight className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
       </div>
 
       {/* Detail Modal */}
