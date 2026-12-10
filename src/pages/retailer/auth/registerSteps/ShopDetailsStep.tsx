@@ -164,8 +164,8 @@ const ShopDetailsStep = forwardRef<ShopDetailsStepHandle, ShopDetailsStepProps>(
   const [stateTotalPages, setStateTotalPages] = useState(1);
   const [stateHasMore, setStateHasMore] = useState(false);
   const [districtPage, setDistrictPage] = useState(1);
-  const [districtTotalPages, setDistrictTotalPages] = useState(1);
   const [districtHasMore, setDistrictHasMore] = useState(false);
+  const [districtDropdownOpen, setDistrictDropdownOpen] = useState(false);
 
   const [latitude, setLatitude] = useState<number | null>(null);
   const [longitude, setLongitude] = useState<number | null>(null);
@@ -414,7 +414,6 @@ const ShopDetailsStep = forwardRef<ShopDetailsStepHandle, ShopDetailsStepProps>(
 
             if (pagination && typeof pagination === "object") {
               const pag = pagination as Record<string, unknown>;
-              setDistrictTotalPages(Number(pag.totalPages) || 1);
               setDistrictHasMore(Boolean(pag.hasNextPage));
             }
           } else if (raw && typeof raw === "object") {
@@ -431,7 +430,6 @@ const ShopDetailsStep = forwardRef<ShopDetailsStepHandle, ShopDetailsStepProps>(
 
               if (pagination && typeof pagination === "object") {
                 const pag = pagination as Record<string, unknown>;
-                setDistrictTotalPages(Number(pag.totalPages) || 1);
                 setDistrictHasMore(Boolean(pag.hasNextPage));
               }
             }
@@ -793,7 +791,6 @@ const ShopDetailsStep = forwardRef<ShopDetailsStepHandle, ShopDetailsStepProps>(
     setDistrictCode("");
     setDistrictList([]);
     setDistrictPage(1);
-    setDistrictTotalPages(1);
     setDistrictHasMore(false);
 
     if (!selectedCode) return;
@@ -833,7 +830,6 @@ const ShopDetailsStep = forwardRef<ShopDetailsStepHandle, ShopDetailsStepProps>(
         // Update pagination info
         if (pagination && typeof pagination === "object") {
           const pag = pagination as Record<string, unknown>;
-          setDistrictTotalPages(Number(pag.totalPages) || 1);
           setDistrictHasMore(Boolean(pag.hasNextPage));
         }
       } else if (raw && typeof raw === "object") {
@@ -851,7 +847,6 @@ const ShopDetailsStep = forwardRef<ShopDetailsStepHandle, ShopDetailsStepProps>(
           // Update pagination info
           if (pagination && typeof pagination === "object") {
             const pag = pagination as Record<string, unknown>;
-            setDistrictTotalPages(Number(pag.totalPages) || 1);
             setDistrictHasMore(Boolean(pag.hasNextPage));
           }
         }
@@ -863,12 +858,13 @@ const ShopDetailsStep = forwardRef<ShopDetailsStepHandle, ShopDetailsStepProps>(
     }
   };
 
-  // Load more districts
+  // Load more districts (next page)
   const loadMoreDistricts = useCallback(async () => {
-    if (!stateCode || districtsLoading) return;
+    if (!stateCode || districtsLoading || !districtHasMore) return;
+    const nextPage = districtPage + 1;
     setDistrictsLoading(true);
     try {
-      const res = await fetchUpiDistrictApi(stateCode);
+      const res = await fetchUpiDistrictApi(stateCode, nextPage);
       console.log("District API response:", res);
 
       let raw: unknown = res.data;
@@ -886,25 +882,55 @@ const ShopDetailsStep = forwardRef<ShopDetailsStepHandle, ShopDetailsStepProps>(
         }
       }
 
-      if (Array.isArray(raw)) {
-        const mappedDistricts = (raw as Array<{ description: string; code: string }>).map((item) => ({
-          districtCode: item.code,
-          districtName: item.description,
-        }));
-        setDistrictList((prev) => [...prev, ...mappedDistricts]);
+      const extractDistricts = (list: unknown): UpiDistrict[] => {
+        if (!Array.isArray(list)) return [];
+        return (list as Array<{ description?: string; code?: string; districtName?: string; districtCode?: string }>)
+          .map((item) => ({
+            districtCode: item.districtCode ?? item.code ?? "",
+            districtName: item.districtName ?? item.description ?? "",
+          }))
+          .filter((d) => d.districtCode || d.districtName);
+      };
+
+      const applyPage = (list: unknown) => {
+        const mappedDistricts = extractDistricts(list);
+        setDistrictList((prev) => {
+          const seen = new Set(prev.map((d) => d.districtCode));
+          const fresh = mappedDistricts.filter((d) => !seen.has(d.districtCode));
+          return fresh.length ? [...prev, ...fresh] : prev;
+        });
+        setDistrictPage(nextPage);
 
         if (pagination && typeof pagination === "object") {
           const pag = pagination as Record<string, unknown>;
-          setDistrictTotalPages(Number(pag.totalPages) || 1);
           setDistrictHasMore(Boolean(pag.hasNextPage));
+        } else if (mappedDistricts.length === 0) {
+          setDistrictHasMore(false);
         }
+      };
+
+      if (Array.isArray(raw)) {
+        applyPage(raw);
+      } else if (raw && typeof raw === "object") {
+        const nested = (raw as Record<string, unknown>).districts ||
+          (raw as Record<string, unknown>).data ||
+          (raw as Record<string, unknown>).districtList;
+        applyPage(nested);
       }
     } catch {
       showToast("error", "Failed to load more districts");
     } finally {
       setDistrictsLoading(false);
     }
-  }, [stateCode, districtsLoading]);
+  }, [stateCode, districtsLoading, districtHasMore, districtPage]);
+
+  // Infinite scroll handler for the district dropdown
+  const handleDistrictScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    const el = e.currentTarget;
+    if (el.scrollHeight - el.scrollTop - el.clientHeight < 48) {
+      void loadMoreDistricts();
+    }
+  };
 
   // When district selection changes
   const handleDistrictChange = (selectedCode: string) => {
@@ -1475,53 +1501,72 @@ const ShopDetailsStep = forwardRef<ShopDetailsStepHandle, ShopDetailsStepProps>(
             District <span className="text-red-500">*</span>
           </label>
           <div className="relative">
-            <select
-              value={districtCode}
-              onChange={(e) => handleDistrictChange(e.target.value)}
+            <button
+              type="button"
+              onClick={() => setDistrictDropdownOpen((o) => !o)}
               disabled={districtsLoading || !stateCode}
-              className={`h-[54px] w-full appearance-none rounded-xl border bg-[#fafbfd] px-5 pr-11 text-[14px] font-medium outline-none transition-all focus:border-[#7c3aed] focus:bg-white focus:ring-4 focus:ring-[#7c3aed]/10 ${districtCode ? "border-[#7c3aed]" : "border-[#dfe3e9]"
-                }`}
+              className={`flex h-[54px] w-full items-center justify-between rounded-xl border bg-[#fafbfd] px-5 pr-11 text-left text-[14px] font-medium outline-none transition-all focus:border-[#7c3aed] focus:bg-white focus:ring-4 focus:ring-[#7c3aed]/10 ${districtCode ? "border-[#7c3aed] text-[#172033]" : "border-[#dfe3e9] text-[#a1a8b5]"
+                } disabled:opacity-60`}
             >
-              <option value="" disabled className="text-[#a1a8b5]">
-                {stateCode ? "Select district" : "Select state first"}
-              </option>
-              {districtList.map((d) => (
-                <option key={d.districtCode} value={d.districtCode} className="text-[#172033]">
-                  {d.districtName}
-                </option>
-              ))}
-            </select>
+              <span className="truncate">
+                {districtName || (stateCode ? "Select district" : "Select state first")}
+              </span>
+            </button>
             <div className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2">
               {districtsLoading ? (
                 <Loader2 className="h-5 w-5 animate-spin text-[#7c3aed]" />
               ) : (
-                <ChevronDown className="h-4 w-4 text-[#697386]" strokeWidth={2.2} />
+                <ChevronDown className={`h-4 w-4 text-[#697386] transition-transform ${districtDropdownOpen ? "rotate-180" : ""}`} strokeWidth={2.2} />
               )}
             </div>
+
+            {districtDropdownOpen && (
+              <>
+                {/* Click-away backdrop */}
+                <div
+                  className="fixed inset-0 z-10"
+                  onClick={() => setDistrictDropdownOpen(false)}
+                />
+                <div
+                  onScroll={handleDistrictScroll}
+                  className="absolute z-20 mt-1 max-h-64 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg"
+                >
+                  {districtList.length === 0 && !districtsLoading && (
+                    <p className="px-4 py-3 text-xs text-slate-400">
+                      {stateCode ? "No districts found" : "Select state first"}
+                    </p>
+                  )}
+                  {districtList.map((d) => (
+                    <button
+                      key={d.districtCode}
+                      type="button"
+                      onClick={() => {
+                        handleDistrictChange(d.districtCode);
+                        setDistrictDropdownOpen(false);
+                      }}
+                      className={`block w-full px-4 py-2.5 text-left text-[13px] font-medium transition hover:bg-[#f3f6ff] ${
+                        districtCode === d.districtCode
+                          ? "bg-[#eef2ff] text-[#315bd1]"
+                          : "text-[#172033]"
+                      }`}
+                    >
+                      {d.districtName}
+                    </button>
+                  ))}
+                  {districtsLoading && (
+                    <p className="flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-[#7c3aed]">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading districts...
+                    </p>
+                  )}
+                  {!districtsLoading && districtHasMore && districtList.length > 0 && (
+                    <p className="px-4 py-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                      Scroll down to load more
+                    </p>
+                  )}
+                </div>
+              </>
+            )}
           </div>
-          {districtHasMore && districtPage < districtTotalPages && (
-            <button
-              type="button"
-              onClick={() => {
-                const nextPage = districtPage + 1;
-                setDistrictPage(nextPage);
-                loadMoreDistricts();
-              }}
-              disabled={districtsLoading}
-              className="mt-2 text-[12px] font-semibold text-[#7c3aed] hover:text-[#5b4bc7] disabled:opacity-50 flex items-center gap-1"
-            >
-              {districtsLoading ? (
-                <>
-                  <Loader2 className="h-3 w-3 animate-spin" />
-                  Loading...
-                </>
-              ) : (
-                <>
-                  Load more districts ({districtList.length} loaded)
-                </>
-              )}
-            </button>
-          )}
         </div>
 
         {/* Shop Location (lat/lng input fields) */}

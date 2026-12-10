@@ -737,8 +737,8 @@ export function fetchUpiStateListApi() {
   return api.post<ApiEnvelope<UpiState[] | Record<string, unknown>>>("/api/v1/upi-cashpoint/state-list", { page: 1, limit: 100 }).then(unwrap);
 }
 
-export function fetchUpiDistrictApi(stateCode: string) {
-  return api.post<ApiEnvelope<UpiDistrict[] | Record<string, unknown>>>("/api/v1/upi-cashpoint/district", { stateCode }).then(unwrap);
+export function fetchUpiDistrictApi(stateCode: string, page = 1, limit = 50) {
+  return api.post<ApiEnvelope<UpiDistrict[] | Record<string, unknown>>>("/api/v1/upi-cashpoint/district", { stateCode, page, limit }).then(unwrap);
 }
 
 // ============================================================
