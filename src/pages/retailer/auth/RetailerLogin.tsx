@@ -12,6 +12,8 @@ import {
   ShieldCheck,
   Smartphone,
   LockKeyhole,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 
 
@@ -36,6 +38,8 @@ const RetailerLogin = () => {
   const [resetToken, setResetToken] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmNewPassword, setConfirmNewPassword] = useState("");
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmNewPassword, setShowConfirmNewPassword] = useState(false);
   const [forgotSuccess, setForgotSuccess] = useState("");
 
   const getDeviceId = () => {
@@ -446,29 +450,49 @@ const RetailerLogin = () => {
                       <label htmlFor="forgot-new-password" className="mb-2.5 block text-[13px] font-semibold text-[#172033]">
                         New Password
                       </label>
-                      <input
-                        id="forgot-new-password"
-                        type="password"
-                        value={newPassword}
-                        onChange={(e) => setNewPassword(e.target.value)}
-                        placeholder="Min 8 chars, letter + number"
-                        autoComplete="new-password"
-                        className="h-[58px] w-full rounded-2xl border border-[#dfe3e9] bg-[#fafbfd] px-4 text-[15px] font-medium text-[#172033] outline-none transition placeholder:text-[#a1a8b5] focus:border-[#7c3aed] focus:ring-4 focus:ring-[#7c3aed]/10"
-                      />
+                      <div className="relative">
+                        <input
+                          id="forgot-new-password"
+                          type={showNewPassword ? "text" : "password"}
+                          value={newPassword}
+                          onChange={(e) => setNewPassword(e.target.value)}
+                          placeholder="Min 8 chars, letter + number"
+                          autoComplete="new-password"
+                          className="h-[58px] w-full rounded-2xl border border-[#dfe3e9] bg-[#fafbfd] px-4 pr-12 text-[15px] font-medium text-[#172033] outline-none transition placeholder:text-[#a1a8b5] focus:border-[#7c3aed] focus:ring-4 focus:ring-[#7c3aed]/10"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowNewPassword((v) => !v)}
+                          className="absolute right-4 top-1/2 -translate-y-1/2 text-[#697386] hover:text-[#172033]"
+                          tabIndex={-1}
+                        >
+                          {showNewPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                        </button>
+                      </div>
                     </div>
                     <div>
                       <label htmlFor="forgot-confirm-password" className="mb-2.5 block text-[13px] font-semibold text-[#172033]">
                         Confirm New Password
                       </label>
-                      <input
-                        id="forgot-confirm-password"
-                        type="password"
-                        value={confirmNewPassword}
-                        onChange={(e) => setConfirmNewPassword(e.target.value)}
-                        placeholder="Re-enter new password"
-                        autoComplete="new-password"
-                        className="h-[58px] w-full rounded-2xl border border-[#dfe3e9] bg-[#fafbfd] px-4 text-[15px] font-medium text-[#172033] outline-none transition placeholder:text-[#a1a8b5] focus:border-[#7c3aed] focus:ring-4 focus:ring-[#7c3aed]/10"
-                      />
+                      <div className="relative">
+                        <input
+                          id="forgot-confirm-password"
+                          type={showConfirmNewPassword ? "text" : "password"}
+                          value={confirmNewPassword}
+                          onChange={(e) => setConfirmNewPassword(e.target.value)}
+                          placeholder="Re-enter new password"
+                          autoComplete="new-password"
+                          className="h-[58px] w-full rounded-2xl border border-[#dfe3e9] bg-[#fafbfd] px-4 pr-12 text-[15px] font-medium text-[#172033] outline-none transition placeholder:text-[#a1a8b5] focus:border-[#7c3aed] focus:ring-4 focus:ring-[#7c3aed]/10"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowConfirmNewPassword((v) => !v)}
+                          className="absolute right-4 top-1/2 -translate-y-1/2 text-[#697386] hover:text-[#172033]"
+                          tabIndex={-1}
+                        >
+                          {showConfirmNewPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                        </button>
+                      </div>
                     </div>
                     <button
                       type="button"
