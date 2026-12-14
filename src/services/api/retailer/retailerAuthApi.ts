@@ -387,6 +387,8 @@ export interface UpdateAboutPayload {
   educationalQualification: string;
   fatherName?: string;
   motherName?: string;
+  password?: string;
+  confirmPassword?: string;
   selfie?: File | string | null;
 
 }
@@ -402,6 +404,8 @@ export function updateRetailerAboutDetails(payload: UpdateAboutPayload) {
   fd.append("educationalQualification", payload.educationalQualification);
   fd.append("fatherName", payload.fatherName ?? "");
   fd.append("motherName", payload.motherName ?? "");
+  if (payload.password) fd.append("password", payload.password);
+  if (payload.confirmPassword) fd.append("confirmPassword", payload.confirmPassword);
   if (payload.selfie) fd.append("selfie", payload.selfie);
 
   return api.patch<ApiEnvelope<UpdateAboutResult>>("/api/v1/auth/registration/about", fd).then(unwrap);
@@ -640,6 +644,29 @@ export function verifyRetailerLoginOtp(payload: {
   deviceName?: string;
 }) {
   return api.post<ApiEnvelope<RetailerLoginResult>>("/api/v1/auth/retailer/login/verify-otp", payload).then(unwrap);
+}
+
+export function loginRetailerWithPassword(payload: {
+  mobile: string;
+  password: string;
+  fcmToken?: string | null;
+  deviceId?: string;
+  platform?: string;
+  deviceName?: string;
+}) {
+  return api.post<ApiEnvelope<RetailerLoginResult>>("/api/v1/auth/retailer/login-with-password", payload).then(unwrap);
+}
+
+export function sendForgotPasswordOtp(mobile: string) {
+  return api.post<ApiEnvelope<{ mobile: string; expiresInSeconds: number }>>("/api/v1/auth/retailer/forgot-password/send-otp", { mobile }).then(unwrap);
+}
+
+export function resetPasswordWithOtp(payload: {
+  mobile: string;
+  otp: string;
+  newPassword: string;
+}) {
+  return api.post<ApiEnvelope<{ mobile: string; message: string }>>("/api/v1/auth/retailer/forgot-password/reset", payload).then(unwrap);
 }
 
 export interface AepsEkycData {

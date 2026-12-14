@@ -1,13 +1,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { getFCMToken } from "../../../config/firebase";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { showToast } from "../../../utils/toast";
-import {
-  sendRetailerLoginOtp,
-  resendRetailerLoginOtp,
-  verifyRetailerLoginOtp,
-} from "../../../services/api/retailer/retailerAuthApi";
+import { loginRetailerWithPassword, sendForgotPasswordOtp, resetPasswordWithOtp } from "../../../services/api/retailer/retailerAuthApi";
 import { setTokens } from "../../../services/auth/token";
 import { logout, getPendingStepIndex } from "../../../utils/auth";
 import { useAuth } from "../../../context/AuthContext";
@@ -16,7 +12,6 @@ import {
   ShieldCheck,
   Smartphone,
   LockKeyhole,
-  Check,
 } from "lucide-react";
 
 
@@ -27,25 +22,20 @@ const RetailerLogin = () => {
   const queryMobile = searchParams.get("mobile");
 
   const [mobile, setMobile] = useState(() => (queryMobile ? queryMobile.replace(/\D/g, "").slice(0, 10) : ""));
-  const [otp, setOtp] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
 
-  const [otpSent, setOtpSent] = useState(false);
-  const [otpVerified, setOtpVerified] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [resending, setResending] = useState(false);
-  const [resendTimer, setResendTimer] = useState(0);
 
   const [error, setError] = useState("");
-  const [successMessage, setSuccessMessage] = useState("");
 
-  // Countdown timer for Resend OTP (1 minute = 60s)
-  useEffect(() => {
-    if (resendTimer <= 0) return;
-    const interval = setInterval(() => {
-      setResendTimer((prev) => (prev > 0 ? prev - 1 : 0));
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [resendTimer]);
+  // Forgot password flow
+  const [view, setView] = useState<"login" | "forgot">("login");
+  const [forgotStep, setForgotStep] = useState<1 | 2>(1);
+  const [otp, setOtp] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmNewPassword, setConfirmNewPassword] = useState("");
+  const [forgotSuccess, setForgotSuccess] = useState("");
 
   const getDeviceId = () => {
     const existing = localStorage.getItem("retailerDeviceId");
@@ -82,95 +72,21 @@ const RetailerLogin = () => {
 
     setMobile(value);
     setError("");
-    setSuccessMessage("");
-    setOtpSent(false);
-    setOtp("");
-    setOtpVerified(false);
-    setResendTimer(0);
   };
 
   // ============================================================
-  // SEND OTP
-  // ============================================================
-
-  const handleSendOtp = async () => {
-    setError("");
-    setSuccessMessage("");
-
-    if (mobile.length !== 10) {
-      setError(
-        "Please enter a valid 10-digit mobile number.",
-      );
-      return;
-    }
-
-    try {
-      setSubmitting(true);
-      await sendRetailerLoginOtp(mobile);
-      setOtp("");
-      setOtpVerified(false);
-      setOtpSent(true);
-      setResendTimer(60);
-    } catch (err: unknown) {
-      // Extract error message from API response or fallback to generic message
-      const apiMessage = (err as any)?.response?.data?.message;
-      const errorMessage = apiMessage || (err as Error)?.message || "Failed to send OTP";
-      setError(errorMessage);
-      showToast("error", errorMessage);
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  // ============================================================
-  // RESEND OTP
-  // ============================================================
-
-  const handleResendOtp = async () => {
-    if (resendTimer > 0 || resending || submitting) return;
-    setError("");
-    setSuccessMessage("");
-
-    try {
-      setResending(true);
-      await resendRetailerLoginOtp(mobile);
-      setResendTimer(59);
-      setSuccessMessage("OTP resent successfully!");
-      showToast("success", "OTP resent successfully!");
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : (err as { message?: string })?.message || "Failed to resend OTP";
-      setError(msg);
-      showToast("error", msg);
-    } finally {
-      setResending(false);
-    }
-  };
-
-  // ============================================================
-  // OTP CHANGE
-  // ============================================================
-
-  const handleOtpChange = (
-    event: React.ChangeEvent<HTMLInputElement>,
-  ) => {
-    const value = event.target.value
-      .replace(/\D/g, "")
-      .slice(0, 4);
-
-    setOtp(value);
-    setError("");
-    setOtpVerified(false);
-  };
-
-  // ============================================================
-  // LOGIN
+  // LOGIN (mobile + password)
   // ============================================================
 
   const handleLogin = async () => {
     setError("");
 
-    if (otp.length !== 4) {
-      setError("Please enter the 4-digit OTP.");
+    if (mobile.length !== 10) {
+      setError("Please enter a valid 10-digit mobile number.");
+      return;
+    }
+    if (!password) {
+      setError("Please enter your password.");
       return;
     }
 
@@ -189,9 +105,9 @@ const RetailerLogin = () => {
 
       const effectiveFcmToken = fcmToken || localStorage.getItem("fcmToken") || null;
 
-      const response = await verifyRetailerLoginOtp({
+      const response = await loginRetailerWithPassword({
         mobile,
-        otp,
+        password,
         fcmToken: effectiveFcmToken,
         deviceId: getDeviceId(),
         platform: "web",
@@ -210,7 +126,6 @@ const RetailerLogin = () => {
         localStorage.setItem("userRole", resolvedRoleName);
       }
       login(user as any);
-      setOtpVerified(true);
 
       // Check if registration is in progress
       const isRegistrationComplete =
@@ -234,31 +149,96 @@ const RetailerLogin = () => {
         navigate("/retailer/kyc-pending", { replace: true });
       }
     } catch (err: any) {
-      setOtpVerified(false);
-      
-      // Fallback check if error response contains incomplete registration
-      if (err?.statusCode === 403 && err?.data?.currentRegistrationStep) {
-        handleIncompleteRegistration(err.data);
-        return;
-      }
-      
-      setError(err.message || "An error occurred during login");
+      const apiMessage = err?.response?.data?.message || err?.message;
+      setError(apiMessage || "An error occurred during login");
+      showToast("error", apiMessage || "Login failed. Please try again.");
     } finally {
       setSubmitting(false);
     }
   };
 
   // ============================================================
-  // CHANGE MOBILE
+  // FORGOT PASSWORD
   // ============================================================
 
-  const handleChangeMobile = () => {
-    setOtpSent(false);
-    setOtpVerified(false);
-    setOtp("");
+  const handleSendForgotOtp = async () => {
     setError("");
-    setSuccessMessage("");
-    setResendTimer(0);
+    setForgotSuccess("");
+    if (mobile.length !== 10) {
+      setError("Please enter a valid 10-digit mobile number.");
+      return;
+    }
+    try {
+      setSubmitting(true);
+      await sendForgotPasswordOtp(mobile);
+      setForgotStep(2);
+      setForgotSuccess("OTP sent to your registered mobile number.");
+      showToast("success", "OTP sent successfully.");
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || err?.message || "Failed to send OTP";
+      setError(msg);
+      showToast("error", msg);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleResetPassword = async () => {
+    setError("");
+    setForgotSuccess("");
+    if (!otp.trim()) {
+      setError("Please enter the OTP sent to your mobile.");
+      return;
+    }
+    if (newPassword.length < 8 || !/(?=.*[a-zA-Z])(?=.*\d)/.test(newPassword)) {
+      setError("Password must be at least 8 characters with a letter and a number.");
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      setError("Passwords do not match.");
+      return;
+    }
+    try {
+      setSubmitting(true);
+      await resetPasswordWithOtp({ mobile, otp: otp.trim(), newPassword });
+      setForgotSuccess("Password reset successful! Please login with your new password.");
+      showToast("success", "Password reset successful!");
+      setTimeout(() => {
+        setView("login");
+        setForgotStep(1);
+        setOtp("");
+        setNewPassword("");
+        setConfirmNewPassword("");
+        setForgotSuccess("");
+        setPassword("");
+      }, 1500);
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || err?.message || "Failed to reset password";
+      setError(msg);
+      showToast("error", msg);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const openForgot = () => {
+    setView("forgot");
+    setForgotStep(1);
+    setOtp("");
+    setNewPassword("");
+    setConfirmNewPassword("");
+    setError("");
+    setForgotSuccess("");
+  };
+
+  const backToLogin = () => {
+    setView("login");
+    setForgotStep(1);
+    setOtp("");
+    setNewPassword("");
+    setConfirmNewPassword("");
+    setError("");
+    setForgotSuccess("");
   };
 
   return (
@@ -266,7 +246,7 @@ const RetailerLogin = () => {
       <div className="mx-auto flex min-h-[calc(100vh-48px)] w-full max-w-[1180px] items-center justify-center">
         <div className="w-full overflow-hidden rounded-[24px] border border-white bg-white shadow-[0_24px_60px_rgba(15,23,42,0.12)]">
           <div className="grid h-[560px] lg:grid-cols-[0.9fr_1.1fr]">
-            {/* LEFT — PREMIUM LOGIN */}
+            {/* LEFT — LOGIN FORM */}
             <section className="flex flex-col items-center justify-center px-6 py-6 sm:px-10 lg:px-14 xl:px-20 overflow-y-auto custom-scrollbar">
               <div className="w-full max-w-[430px] my-auto">
                 {/* BRAND */}
@@ -277,38 +257,19 @@ const RetailerLogin = () => {
                 {/* HEADER */}
                 <div>
                   <div className="inline-flex items-center gap-2 rounded-full border border-[#dce4f8] bg-[#f3f6ff] px-3 py-1.5">
-                    {otpSent ? (
-                      <ShieldCheck className="h-4 w-4 text-[#7c3aed]" />
-                    ) : (
-                      <Smartphone className="h-4 w-4 text-[#7c3aed]" />
-                    )}
-
+                    <LockKeyhole className="h-4 w-4 text-[#7c3aed]" />
                     <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#7c3aed]">
-                      {otpSent ? "Mobile Verification" : "Secure Retailer Access"}
+                      Secure Retailer Access
                     </span>
                   </div>
 
                   <h1 className="mt-5 text-[34px] font-bold leading-tight tracking-[-0.035em] text-[#172033] sm:text-[38px]">
-                    {otpSent ? "Verify your mobile" : "Welcome back"}
+                    Welcome back
                   </h1>
 
                   <p className="mt-3 max-w-[410px] text-[14px] leading-6 text-[#737c8c]">
-                    {otpSent
-                      ? `Enter the 4-digit verification code sent to +91 ${mobile}.`
-                      : "Sign in securely with the mobile number registered to your HappyPay retailer account."}
+                    Sign in with the mobile number and password of your HappyPay retailer account.
                   </p>
-                </div>
-
-                {/* STEP INDICATOR */}
-                <div className="mt-8 flex items-center gap-2">
-                  <div className="h-1.5 w-14 rounded-full bg-[#7c3aed]" />
-                  <div
-                    className={`h-1.5 w-14 rounded-full transition-all duration-300 ${otpSent ? "bg-[#7c3aed]" : "bg-[#dce1e9]"
-                      }`}
-                  />
-                  <span className="ml-1 text-[11px] font-medium text-[#8992a3]">
-                    Step {otpSent ? "2" : "1"} of 2
-                  </span>
                 </div>
 
                 {/* ERROR */}
@@ -322,18 +283,17 @@ const RetailerLogin = () => {
                 )}
 
                 {/* SUCCESS */}
-                {successMessage && !error && (
+                {forgotSuccess && !error && (
                   <div className="mt-6 flex items-start gap-3 rounded-2xl border border-[#b9e8d4] bg-[#f4fcf8] px-4 py-3.5">
                     <div className="mt-1 h-2 w-2 shrink-0 rounded-full bg-[#08a77e]" />
                     <p className="text-[13px] leading-5 text-[#08a77e]">
-                      {successMessage}
+                      {forgotSuccess}
                     </p>
                   </div>
                 )}
 
                 {/* MOBILE */}
-                {!otpSent && (
-                  <div className="mt-8">
+                <div className="mt-8">
                   <label
                     htmlFor="retailer-login-mobile"
                     className="mb-2.5 block text-[13px] font-semibold text-[#172033]"
@@ -359,108 +319,159 @@ const RetailerLogin = () => {
                       maxLength={10}
                       inputMode="numeric"
                       autoComplete="tel"
-                      disabled={otpSent}
-                      className="h-[58px] w-full rounded-2xl border border-[#dfe3e9] bg-[#fafbfd] pl-[105px] pr-4 text-[15px] font-medium text-[#172033] outline-none transition placeholder:text-[#a1a8b5] hover:border-[#c5cad4] focus:border-[#7c3aed] focus:ring-4 focus:ring-[#7c3aed]/10 disabled:bg-[#f1f3f6]"
+                      className="h-[58px] w-full rounded-2xl border border-[#dfe3e9] bg-[#fafbfd] pl-[105px] pr-4 text-[15px] font-medium text-[#172033] outline-none transition placeholder:text-[#a1a8b5] hover:border-[#c5cad4] focus:border-[#7c3aed] focus:ring-4 focus:ring-[#7c3aed]/10"
                     />
+                  </div>
+                </div>
+
+                {/* PASSWORD (login only) */}
+                {view === "login" && (
+                <div className="mt-5">
+                  <div className="mb-2.5 flex items-center justify-between">
+                    <label
+                      htmlFor="retailer-login-password"
+                      className="text-[13px] font-semibold text-[#172033]"
+                    >
+                      Password
+                    </label>
+                    <button
+                      type="button"
+                      onClick={openForgot}
+                      className="text-[12px] font-semibold text-[#7c3aed] hover:underline"
+                    >
+                      Forgot password?
+                    </button>
+                  </div>
+
+                  <div className="relative">
+                    <LockKeyhole className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[#8992a3]" />
+
+                    <input
+                      id="retailer-login-password"
+                      type={showPassword ? "text" : "password"}
+                      value={password}
+                      onChange={(e) => { setPassword(e.target.value); setError(""); }}
+                      placeholder="Enter your password"
+                      autoComplete="current-password"
+                      className="h-[58px] w-full rounded-2xl border border-[#dfe3e9] bg-[#fafbfd] pl-12 pr-16 text-[15px] font-medium text-[#172033] outline-none transition placeholder:text-[#a1a8b5] hover:border-[#c5cad4] focus:border-[#7c3aed] focus:ring-4 focus:ring-[#7c3aed]/10"
+                    />
+
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((s) => !s)}
+                      className="absolute right-4 top-1/2 -translate-y-1/2 text-[12px] font-semibold text-[#7c3aed] hover:underline"
+                    >
+                      {showPassword ? "Hide" : "Show"}
+                    </button>
                   </div>
                 </div>
                 )}
 
-                {/* OTP */}
-                {otpSent && (
-                  <div className="mt-5">
-                    <div className="mb-2.5 flex items-center justify-between">
-                      <label
-                        htmlFor="retailer-login-otp"
-                        className="text-[13px] font-semibold text-[#172033]"
-                      >
-                        Verification Code
+                {/* FORGOT — STEP 1: send OTP */}
+                {view === "forgot" && forgotStep === 1 && (
+                  <button
+                    type="button"
+                    onClick={handleSendForgotOtp}
+                    disabled={submitting}
+                    className="mt-7 flex h-[58px] w-full items-center justify-center gap-2 rounded-2xl bg-[#7c3aed] text-[14px] font-bold text-white shadow-[0_12px_26px_rgba(49,91,209,0.22)] transition hover:bg-[#294fb8] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-70"
+                  >
+                    {submitting ? "Sending OTP..." : "Send OTP to Mobile"}
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                )}
+
+                {/* FORGOT — STEP 2: OTP + new password */}
+                {view === "forgot" && forgotStep === 2 && (
+                  <div className="mt-5 space-y-5">
+                    <div>
+                      <label htmlFor="forgot-otp" className="mb-2.5 block text-[13px] font-semibold text-[#172033]">
+                        OTP sent to +91 {mobile}
                       </label>
-
-                      <button
-                        type="button"
-                        onClick={handleChangeMobile}
-                        className="text-[12px] font-semibold text-[#7c3aed] hover:underline"
-                      >
-                        Change number
-                      </button>
-                    </div>
-
-                    <div className="relative">
                       <input
-                        id="retailer-login-otp"
+                        id="forgot-otp"
                         type="text"
-                        value={otp}
-                        onChange={handleOtpChange}
-                        placeholder="Enter 4-digit OTP"
-                        maxLength={4}
                         inputMode="numeric"
-                        autoComplete="one-time-code"
-                        disabled={otpVerified}
-                        className={`h-[58px] w-full rounded-2xl border bg-[#fafbfd] px-4 text-center text-[19px] font-bold tracking-[0.5em] text-[#172033] outline-none transition placeholder:text-[11px] placeholder:tracking-normal focus:border-[#7c3aed] focus:ring-4 focus:ring-[#7c3aed]/10 ${otpVerified
-                          ? "border-[#b9e8d4] bg-[#f4fcf8]"
-                          : "border-[#dfe3e9]"
-                          }`}
+                        maxLength={4}
+                        value={otp}
+                        onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 4))}
+                        placeholder="Enter 4-digit OTP"
+                        className="h-[58px] w-full rounded-2xl border border-[#dfe3e9] bg-[#fafbfd] px-4 text-center text-[19px] font-bold tracking-[0.5em] text-[#172033] outline-none transition placeholder:text-[11px] placeholder:tracking-normal focus:border-[#7c3aed] focus:ring-4 focus:ring-[#7c3aed]/10"
                       />
-                      {otpVerified && (
-                        <div className="absolute right-4 top-1/2 -translate-y-1/2 flex h-6 w-6 items-center justify-center rounded-full bg-[#08a77e]">
-                          <Check className="h-3 w-3 text-white" strokeWidth={3} />
-                        </div>
-                      )}
                     </div>
-
-                    <div className="mt-2.5 flex items-center justify-between">
-                      <span className="text-[11px] text-[#9299a7]">
-                        Didn't receive the code?
-                      </span>
-
-                      {resendTimer > 0 ? (
-                        <span className="text-[11px] font-medium text-[#737c8c]">
-                          Resend OTP in{" "}
-                          <strong className="font-bold text-[#7c3aed]">
-                            {Math.floor(resendTimer / 60)}:{(resendTimer % 60).toString().padStart(2, "0")}
-                          </strong>
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={handleResendOtp}
-                          disabled={resending || submitting}
-                          className="text-[11px] font-semibold text-[#7c3aed] hover:underline disabled:opacity-60"
-                        >
-                          {resending ? "Resending..." : "Resend OTP"}
-                        </button>
-                      )}
+                    <div>
+                      <label htmlFor="forgot-new-password" className="mb-2.5 block text-[13px] font-semibold text-[#172033]">
+                        New Password
+                      </label>
+                      <input
+                        id="forgot-new-password"
+                        type="password"
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        placeholder="Min 8 chars, letter + number"
+                        autoComplete="new-password"
+                        className="h-[58px] w-full rounded-2xl border border-[#dfe3e9] bg-[#fafbfd] px-4 text-[15px] font-medium text-[#172033] outline-none transition placeholder:text-[#a1a8b5] focus:border-[#7c3aed] focus:ring-4 focus:ring-[#7c3aed]/10"
+                      />
                     </div>
+                    <div>
+                      <label htmlFor="forgot-confirm-password" className="mb-2.5 block text-[13px] font-semibold text-[#172033]">
+                        Confirm New Password
+                      </label>
+                      <input
+                        id="forgot-confirm-password"
+                        type="password"
+                        value={confirmNewPassword}
+                        onChange={(e) => setConfirmNewPassword(e.target.value)}
+                        placeholder="Re-enter new password"
+                        autoComplete="new-password"
+                        className="h-[58px] w-full rounded-2xl border border-[#dfe3e9] bg-[#fafbfd] px-4 text-[15px] font-medium text-[#172033] outline-none transition placeholder:text-[#a1a8b5] focus:border-[#7c3aed] focus:ring-4 focus:ring-[#7c3aed]/10"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleResetPassword}
+                      disabled={submitting}
+                      className="flex h-[58px] w-full items-center justify-center gap-2 rounded-2xl bg-[#08ae82] text-[14px] font-bold text-white shadow-[0_12px_26px_rgba(8,174,130,0.22)] transition hover:bg-[#079b74] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-70"
+                    >
+                      {submitting ? "Resetting..." : "Reset Password"}
+                      <ArrowRight className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleSendForgotOtp}
+                      disabled={submitting}
+                      className="w-full text-center text-[12px] font-semibold text-[#7c3aed] hover:underline disabled:opacity-60"
+                    >
+                      Resend OTP
+                    </button>
                   </div>
                 )}
 
-                {/* PRIMARY ACTION */}
+                {/* PRIMARY ACTION (login only) */}
+                {view === "login" && (
                 <button
                   type="button"
-                  onClick={otpSent ? handleLogin : handleSendOtp}
+                  onClick={handleLogin}
                   disabled={submitting}
-                  className={`mt-7 flex h-[58px] w-full items-center justify-center gap-2 rounded-2xl text-[14px] font-bold text-white shadow-[0_12px_26px_rgba(49,91,209,0.22)] transition active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-70 ${otpVerified
-                    ? "bg-[#08ae82] hover:bg-[#079b74]"
-                    : "bg-[#7c3aed] hover:bg-[#294fb8]"
-                    }`}
+                  className="mt-7 flex h-[58px] w-full items-center justify-center gap-2 rounded-2xl bg-[#7c3aed] text-[14px] font-bold text-white shadow-[0_12px_26px_rgba(49,91,209,0.22)] transition hover:bg-[#294fb8] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-70"
                 >
-                  {submitting
-                    ? "Please wait..."
-                    : otpVerified
-                      ? "Login to Retailer Portal"
-                      : otpSent
-                        ? "Verify & Continue"
-                        : "Continue with OTP"}
-
-                  {otpVerified ? (
-                    <Check className="h-4 w-4" strokeWidth={2.5} />
-                  ) : (
-                    <ArrowRight className="h-4 w-4" />
-                  )}
+                  {submitting ? "Please wait..." : "Login to Retailer Portal"}
+                  <ArrowRight className="h-4 w-4" />
                 </button>
+                )}
 
-                {/* REGISTER */}
+                {/* BACK TO LOGIN (forgot only) */}
+                {view === "forgot" && (
+                  <button
+                    type="button"
+                    onClick={backToLogin}
+                    className="mt-5 w-full text-center text-[13px] font-bold text-[#7c3aed] hover:underline"
+                  >
+                    ← Back to Login
+                  </button>
+                )}
+
+                {/* REGISTER (login only) */}
+                {view === "login" && (
                 <div className="mt-7 text-center">
                   <p className="text-[12px] text-[#737c8c]">
                     Don't have a HappyPay retailer account?
@@ -477,13 +488,14 @@ const RetailerLogin = () => {
                     Register as a Retailer/ Distributor
                   </button>
                 </div>
+                )}
 
                 {/* SECURITY */}
                 <div className="mt-8 border-t border-[#edf0f4] pt-5">
                   <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-[10px] text-[#8992a3]">
                     <span className="flex items-center gap-1.5">
                       <ShieldCheck className="h-3.5 w-3.5 text-[#7c3aed]" />
-                      Secure OTP authentication
+                      Secure password authentication
                     </span>
 
                     <span className="text-[#d2d5db]">•</span>
@@ -493,17 +505,11 @@ const RetailerLogin = () => {
                       Protected access
                     </span>
                   </div>
-
-                  {import.meta.env.DEV && (
-                    <p className="mt-3 text-center text-[10px] text-[#a1a8b5]">
-                      Demo OTP: 1234
-                    </p>
-                  )}
                 </div>
               </div>
             </section>
 
-            {/* RIGHT — PREMIUM BRAND PANEL */}
+            {/* RIGHT — BRAND PANEL */}
             <section className="relative hidden w-full items-center justify-center bg-white lg:flex">
               <img src="/happy-favicon.jpeg" alt="Happy Pay Logo" className="w-[80%] max-w-sm object-contain" />
             </section>
