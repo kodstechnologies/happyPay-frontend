@@ -58,8 +58,7 @@ const AboutRetailerStep = forwardRef<
   const [dateOfBirth, setDateOfBirth] = useState("");
   const [fatherName, setFatherName] = useState("");
   const [motherName, setMotherName] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
+
 
   const [submitting, setSubmitting] = useState(false);
 
@@ -197,23 +196,6 @@ const AboutRetailerStep = forwardRef<
       showToast("error", "Selfie is required.");
       return false;
     }
-    if (!password) {
-      showToast("error", "Password is required.");
-      return false;
-    }
-    if (password.length < 8) {
-      showToast("error", "Password must be at least 8 characters.");
-      return false;
-    }
-    if (!/(?=.*[a-zA-Z])(?=.*\d)/.test(password)) {
-      showToast("error", "Password must contain at least one letter and one number.");
-      return false;
-    }
-    if (password !== confirmPassword) {
-      showToast("error", "Passwords do not match.");
-      return false;
-    }
-
     const genderCode = GENDER_TO_CODE[gender] ?? "M";
 
     console.log("Submitting dateOfBirth:", dateOfBirth);
@@ -229,8 +211,6 @@ const AboutRetailerStep = forwardRef<
         educationalQualification: education.trim(),
         fatherName: fatherName.trim(),
         motherName: motherName.trim(),
-        password,
-        confirmPassword,
         // Send the new File if chosen; fall back to the existing URL so the
         // backend validateAboutFiles middleware sees req.body.selfie and passes.
         selfie: selfie ?? existingSelfie,
@@ -356,48 +336,6 @@ const AboutRetailerStep = forwardRef<
               }`}
           />
         </div>
-      </div>
-
-      {/* PASSWORD */}
-      <div>
-        <label
-          htmlFor="retailer-password"
-          className="mb-2.5 block text-[14px] font-semibold text-[#172033]"
-        >
-          Password <span className="text-red-500">*</span>
-        </label>
-        <input
-          id="retailer-password"
-          name="password"
-          type="password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          placeholder="Min 8 chars, must include a letter and a number"
-          autoComplete="new-password"
-          className={`h-[54px] w-full rounded-xl border bg-[#fafbfd] px-5 text-[14px] font-medium text-[#172033] outline-none transition-all placeholder:text-[#a1a8b5] focus:border-[#7c3aed] focus:bg-white focus:ring-4 focus:ring-[#7c3aed]/10 ${password ? "border-[#7c3aed]" : "border-[#dfe3e9]"
-            }`}
-        />
-      </div>
-
-      {/* CONFIRM PASSWORD */}
-      <div>
-        <label
-          htmlFor="retailer-confirm-password"
-          className="mb-2.5 block text-[14px] font-semibold text-[#172033]"
-        >
-          Confirm Password <span className="text-red-500">*</span>
-        </label>
-        <input
-          id="retailer-confirm-password"
-          name="confirmPassword"
-          type="password"
-          value={confirmPassword}
-          onChange={(e) => setConfirmPassword(e.target.value)}
-          placeholder="Re-enter your password"
-          autoComplete="new-password"
-          className={`h-[54px] w-full rounded-xl border bg-[#fafbfd] px-5 text-[14px] font-medium text-[#172033] outline-none transition-all placeholder:text-[#a1a8b5] focus:border-[#7c3aed] focus:bg-white focus:ring-4 focus:ring-[#7c3aed]/10 ${confirmPassword ? "border-[#7c3aed]" : "border-[#dfe3e9]"
-            }`}
-        />
       </div>
 
       {/* SELFIE */}

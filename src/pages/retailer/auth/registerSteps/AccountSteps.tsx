@@ -88,6 +88,8 @@ const AccountStep = ({
 }: AccountStepProps) => {
   const navigate = useNavigate();
   const [mobile, setMobile] = useState(initialMobile || "");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [selectedRole, setSelectedRole] = useState<"retailer" | "distributor">("retailer");
   const [otpSent, setOtpSent] = useState(false);
   const [otp, setOtp] = useState("");
@@ -157,10 +159,27 @@ const AccountStep = ({
       return;
     }
 
+    if (!password) {
+      showToast("error", "Password is required.");
+      return;
+    }
+    if (password.length < 8) {
+      showToast("error", "Password must be at least 8 characters.");
+      return;
+    }
+    if (!/(?=.*[a-zA-Z])(?=.*\d)/.test(password)) {
+      showToast("error", "Password must contain at least one letter and one number.");
+      return;
+    }
+    if (password !== confirmPassword) {
+      showToast("error", "Passwords do not match.");
+      return;
+    }
+
     setSending(true);
     setResendSuccess("");
     try {
-      const res = await sendRetailerRegisterOtp(mobile, selectedRole);
+      const res = await sendRetailerRegisterOtp(mobile, selectedRole, password, confirmPassword);
       console.log(res);
       setOtpSent(true);
       setResendTimer(60);
@@ -197,7 +216,7 @@ const AccountStep = ({
     setResendSuccess("");
     setResending(true);
     try {
-      await resendRetailerRegisterOtp(mobile, selectedRole);
+      await resendRetailerRegisterOtp(mobile, selectedRole, password, confirmPassword);
       setResendTimer(60);
       setResendSuccess("OTP resent successfully!");
       showToast("success", "OTP resent successfully!");
@@ -329,6 +348,50 @@ const AccountStep = ({
               ? "Retailers can perform transactions and earn commissions."
               : "Distributors can onboard retailers and earn additional commissions from their network."}
           </p>
+        </div>
+      )}
+
+      {/* Password fields — collected with mobile at the first step */}
+      {!otpVerified && (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label
+              htmlFor="registration-password"
+              className="mb-2.5 block text-[15px] font-semibold text-[#172033]"
+            >
+              Password <span className="text-red-500">*</span>
+            </label>
+            <input
+              id="registration-password"
+              name="password"
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Min 8 chars, letter + number"
+              autoComplete="new-password"
+              disabled={otpSent}
+              className="h-[58px] w-full rounded-xl border border-[#dfe3e9] bg-[#fafbfd] px-5 text-[15px] font-medium text-[#172033] outline-none transition-all placeholder:text-[#a1a8b5] focus:border-[#7c3aed] focus:bg-white focus:ring-4 focus:ring-[#7c3aed]/10 disabled:cursor-not-allowed disabled:opacity-50"
+            />
+          </div>
+          <div>
+            <label
+              htmlFor="registration-confirm-password"
+              className="mb-2.5 block text-[15px] font-semibold text-[#172033]"
+            >
+              Confirm Password <span className="text-red-500">*</span>
+            </label>
+            <input
+              id="registration-confirm-password"
+              name="confirmPassword"
+              type="password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              placeholder="Re-enter password"
+              autoComplete="new-password"
+              disabled={otpSent}
+              className="h-[58px] w-full rounded-xl border border-[#dfe3e9] bg-[#fafbfd] px-5 text-[15px] font-medium text-[#172033] outline-none transition-all placeholder:text-[#a1a8b5] focus:border-[#7c3aed] focus:bg-white focus:ring-4 focus:ring-[#7c3aed]/10 disabled:cursor-not-allowed disabled:opacity-50"
+            />
+          </div>
         </div>
       )}
 

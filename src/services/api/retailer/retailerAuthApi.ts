@@ -78,12 +78,12 @@ export interface VerifyOtpResult {
 
 
 
-export function sendRetailerRegisterOtp(mobile: string, role?: string) {
-  return api.post<ApiEnvelope<SendOtpResult>>("/api/v1/otp/send", { mobile, role }).then(unwrap);
+export function sendRetailerRegisterOtp(mobile: string, role?: string, password?: string, confirmPassword?: string) {
+  return api.post<ApiEnvelope<SendOtpResult>>("/api/v1/otp/send", { mobile, role, password, confirmPassword }).then(unwrap);
 }
 
-export function resendRetailerRegisterOtp(mobile: string, role?: string) {
-  return api.post<ApiEnvelope<SendOtpResult>>("/api/v1/otp/resend", { mobile, role }).then(unwrap);
+export function resendRetailerRegisterOtp(mobile: string, role?: string, password?: string, confirmPassword?: string) {
+  return api.post<ApiEnvelope<SendOtpResult>>("/api/v1/otp/resend", { mobile, role, password, confirmPassword }).then(unwrap);
 }
 
 // ============================================================
@@ -387,8 +387,6 @@ export interface UpdateAboutPayload {
   educationalQualification: string;
   fatherName?: string;
   motherName?: string;
-  password?: string;
-  confirmPassword?: string;
   selfie?: File | string | null;
 
 }
@@ -404,8 +402,6 @@ export function updateRetailerAboutDetails(payload: UpdateAboutPayload) {
   fd.append("educationalQualification", payload.educationalQualification);
   fd.append("fatherName", payload.fatherName ?? "");
   fd.append("motherName", payload.motherName ?? "");
-  if (payload.password) fd.append("password", payload.password);
-  if (payload.confirmPassword) fd.append("confirmPassword", payload.confirmPassword);
   if (payload.selfie) fd.append("selfie", payload.selfie);
 
   return api.patch<ApiEnvelope<UpdateAboutResult>>("/api/v1/auth/registration/about", fd).then(unwrap);
