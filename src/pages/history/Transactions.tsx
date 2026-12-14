@@ -524,7 +524,8 @@ export default function Transactions() {
                       </td>
 
                       {/* Description & Payee details */}
-                      <td className="px-5 py-4 max-w-xs">
+                      <td className="px-5 py-4 w-[240px] max-w-[240px] whitespace-normal align-top">
+                        <div className="space-y-1 break-words">
                         {tx.payee?.name || tx.payee?.accountHolderName ? (
                           <div>
                             <span className="font-semibold text-slate-900 block leading-tight">
@@ -548,6 +549,7 @@ export default function Transactions() {
                         {tx.description && (
                           <ExpandableDescription text={tx.description} maxLength={45} />
                         )}
+                        </div>
                       </td>
 
                       {/* Flow Type */}
