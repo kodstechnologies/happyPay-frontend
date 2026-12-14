@@ -3,7 +3,7 @@ import { useState } from "react";
 import { getFCMToken } from "../../../config/firebase";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { showToast } from "../../../utils/toast";
-import { loginRetailerWithPassword, sendForgotPasswordOtp, resetPasswordWithOtp } from "../../../services/api/retailer/retailerAuthApi";
+import { loginRetailerWithPassword, sendForgotPasswordOtp, verifyForgotPasswordOtp, resetPasswordWithToken } from "../../../services/api/retailer/retailerAuthApi";
 import { setTokens } from "../../../services/auth/token";
 import { logout, getPendingStepIndex } from "../../../utils/auth";
 import { useAuth } from "../../../context/AuthContext";
@@ -33,6 +33,7 @@ const RetailerLogin = () => {
   const [view, setView] = useState<"login" | "forgot">("login");
   const [forgotStep, setForgotStep] = useState<1 | 2>(1);
   const [otp, setOtp] = useState("");
+  const [resetToken, setResetToken] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmNewPassword, setConfirmNewPassword] = useState("");
   const [forgotSuccess, setForgotSuccess] = useState("");
@@ -183,11 +184,39 @@ const RetailerLogin = () => {
     }
   };
 
+  const handleVerifyForgotOtp = async () => {
+    setError("");
+    setForgotSuccess("");
+    if (!otp.trim()) {
+      setError("Please enter the OTP sent to your mobile.");
+      return;
+    }
+    try {
+      setSubmitting(true);
+      const res = await verifyForgotPasswordOtp({ mobile, otp: otp.trim() });
+      const token = res.data?.resetToken || "";
+      if (!token) throw new Error("Reset token not received");
+      setResetToken(token);
+      setForgotSuccess("OTP verified. Now set your new password.");
+      showToast("success", "OTP verified successfully.");
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || err?.message || "OTP verification failed";
+      setError(msg);
+      showToast("error", msg);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const handleResetPassword = async () => {
     setError("");
     setForgotSuccess("");
     if (!otp.trim()) {
       setError("Please enter the OTP sent to your mobile.");
+      return;
+    }
+    if (!resetToken) {
+      setError("Please verify the OTP first.");
       return;
     }
     if (newPassword.length < 8 || !/(?=.*[a-zA-Z])(?=.*\d)/.test(newPassword)) {
@@ -200,7 +229,7 @@ const RetailerLogin = () => {
     }
     try {
       setSubmitting(true);
-      await resetPasswordWithOtp({ mobile, otp: otp.trim(), newPassword });
+      await resetPasswordWithToken({ mobile, resetToken, newPassword });
       setForgotSuccess("Password reset successful! Please login with your new password.");
       showToast("success", "Password reset successful!");
       setTimeout(() => {
@@ -225,6 +254,7 @@ const RetailerLogin = () => {
     setView("forgot");
     setForgotStep(1);
     setOtp("");
+    setResetToken("");
     setNewPassword("");
     setConfirmNewPassword("");
     setError("");
@@ -235,6 +265,7 @@ const RetailerLogin = () => {
     setView("login");
     setForgotStep(1);
     setOtp("");
+    setResetToken("");
     setNewPassword("");
     setConfirmNewPassword("");
     setError("");
@@ -397,6 +428,19 @@ const RetailerLogin = () => {
                         placeholder="Enter 4-digit OTP"
                         className="h-[58px] w-full rounded-2xl border border-[#dfe3e9] bg-[#fafbfd] px-4 text-center text-[19px] font-bold tracking-[0.5em] text-[#172033] outline-none transition placeholder:text-[11px] placeholder:tracking-normal focus:border-[#7c3aed] focus:ring-4 focus:ring-[#7c3aed]/10"
                       />
+                      {!resetToken && (
+                        <button
+                          type="button"
+                          onClick={handleVerifyForgotOtp}
+                          disabled={submitting || otp.length !== 4}
+                          className="mt-3 flex h-12 w-full items-center justify-center rounded-2xl border border-[#7c3aed] bg-white text-[13px] font-bold text-[#7c3aed] transition hover:bg-[#f6f3ff] disabled:opacity-50"
+                        >
+                          {submitting ? "Verifying..." : "Verify OTP"}
+                        </button>
+                      )}
+                      {resetToken && (
+                        <p className="mt-2 text-center text-[11px] font-bold text-emerald-600">OTP verified ✓</p>
+                      )}
                     </div>
                     <div>
                       <label htmlFor="forgot-new-password" className="mb-2.5 block text-[13px] font-semibold text-[#172033]">
@@ -429,7 +473,7 @@ const RetailerLogin = () => {
                     <button
                       type="button"
                       onClick={handleResetPassword}
-                      disabled={submitting}
+                      disabled={submitting || !resetToken}
                       className="flex h-[58px] w-full items-center justify-center gap-2 rounded-2xl bg-[#08ae82] text-[14px] font-bold text-white shadow-[0_12px_26px_rgba(8,174,130,0.22)] transition hover:bg-[#079b74] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-70"
                     >
                       {submitting ? "Resetting..." : "Reset Password"}

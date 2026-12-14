@@ -661,9 +661,16 @@ export function sendForgotPasswordOtp(mobile: string) {
   return api.post<ApiEnvelope<{ mobile: string; expiresInSeconds: number }>>("/api/v1/auth/retailer/forgot-password/send-otp", { mobile }).then(unwrap);
 }
 
-export function resetPasswordWithOtp(payload: {
+export function verifyForgotPasswordOtp(payload: {
   mobile: string;
   otp: string;
+}) {
+  return api.post<ApiEnvelope<{ mobile: string; resetToken: string }>>("/api/v1/auth/retailer/forgot-password/verify-otp", payload).then(unwrap);
+}
+
+export function resetPasswordWithToken(payload: {
+  mobile: string;
+  resetToken: string;
   newPassword: string;
 }) {
   return api.post<ApiEnvelope<{ mobile: string; message: string }>>("/api/v1/auth/retailer/forgot-password/reset", payload).then(unwrap);
