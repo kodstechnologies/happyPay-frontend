@@ -395,13 +395,17 @@ export default function WalletCashWithdrawalModal({
 
         const sessionRef =
           (inner.referenceKey as string) ||
+          (inner.reference_key as string) ||
           (inner.refKey as string) ||
           (resData.referenceKey as string) ||
-          refKey;
+          (resData.reference_key as string) ||
+          "";
 
-        if (sessionRef) {
-          setOtpReferenceKey(sessionRef);
+        if (!sessionRef) {
+          throw new Error("OTP sent, but no session reference key was returned. Please try again.");
         }
+
+        setOtpReferenceKey(sessionRef);
 
         setStep("otp");
       } catch (err: unknown) {
@@ -442,11 +446,14 @@ export default function WalletCashWithdrawalModal({
       setProcessingMessage(`Connecting to ${selectedBank.name} CBS to process ₹${numericAmount.toLocaleString("en-IN")}...`);
 
       const coords = await ensureConfirmedLocation();
-      const finalRefKey = otpReferenceKey || getDefaultReferenceKey() || null;
+      if (numericAmount > 4000 && !otpReferenceKey) {
+        throw new Error("OTP session expired. Please request a new OTP and retry the withdrawal.");
+      }
+      const finalRefKey = numericAmount <= 4000 ? null : otpReferenceKey;
 
       const payload: CashWithdrawalPayload = {
         outlet_id: outletId,
-        referenceKey: numericAmount <= 4000 ? null : finalRefKey,
+        referenceKey: finalRefKey,
         latitude: coords.latitude,
         longitude: coords.longitude,
         aadhaar: cleanAadhaar,

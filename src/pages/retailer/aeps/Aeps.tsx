@@ -402,7 +402,6 @@ const Aeps = () => {
   const [isDoingBioKyc, setIsDoingBioKyc] = useState<boolean>(false);
   const [ekycPrompt, setEkycPrompt] = useState<EkycPrompt | null>(null);
   const [bioKycReferenceKey, setBioKycReferenceKey] = useState<string>("");
-  const bioKycRefKeyRef = useRef<string>("");
   const hasCheckedKycRef = useRef<boolean>(false);
   const hasSyncedRefKeyRef = useRef<boolean>(false);
   const [bioKycError, setBioKycError] = useState<string>("");
@@ -430,6 +429,15 @@ const Aeps = () => {
   // flags bioKycError so the "Do Bio KYC" banner/button is displayed.
   const notifyServiceError = (message: string) => {
     if (isActivationPendingMessage(message)) {
+      // Stale provider session keys become invalid after activation-pending.
+      // Clear caches so the next "Do Bio KYC" fetches a fresh referenceKey.
+      setBioKycReferenceKey("");
+      setEkycPrompt((prev) =>
+        prev
+          ? { ...prev, referenceKey: "", message: message || prev.message }
+          : prev
+      );
+      setBioKycCompletedLocally(false);
       setBioKycError(
         "AEPS activation is pending from the bank. Please click 'Do Bio KYC' to retry biometric authentication."
       );
@@ -552,7 +560,6 @@ const Aeps = () => {
       const prompt = readEkycPrompt(response);
       setEkycPrompt(prompt);
       if (prompt.referenceKey) {
-        bioKycRefKeyRef.current = prompt.referenceKey;
         setBioKycReferenceKey(prompt.referenceKey);
       }
 
@@ -637,7 +644,6 @@ if (isCompleted) {
 
   // Extract referenceKey & pidOptionWadh even if check-bio-kyc returned 400 (e.g. pending registration)
   if (prompt.referenceKey) {
-    bioKycRefKeyRef.current = prompt.referenceKey;
     setBioKycReferenceKey(prompt.referenceKey);
     console.log("[AePS] Captured referenceKey from check bio kyc response:", prompt.referenceKey);
   }
@@ -678,7 +684,6 @@ if (isBioKycDone && !getEffectiveReferenceKey() && !hasSyncedRefKeyRef.current) 
         prompt.referenceKey ||
         "";
       if (syncedRefKey) {
-        bioKycRefKeyRef.current = syncedRefKey;
         setBioKycReferenceKey(syncedRefKey);
         if (refreshUser) {
           void refreshUser();
@@ -1777,9 +1782,16 @@ const startBiometric = async (
     if (serviceId === "cash-withdrawal") {
       setServiceFetchingMessage(`Processing cash withdrawal of ₹${withdrawalAmount.toLocaleString("en-IN")} with ${bankName}...`);
       try {
+        if (withdrawalAmount > 4000 && !otpReferenceKey) {
+          notifyServiceError("OTP session expired. Please request a new OTP and retry the withdrawal.");
+          setOtp("");
+          setOtpReferenceKey("");
+          setModalType("");
+          return;
+        }
         const refKeyToUse =
           withdrawalAmount > 4000
-            ? (otpReferenceKey || getEffectiveReferenceKey() || null)
+            ? otpReferenceKey
             : null;
         const basePayload = await prepareAepsPayload(pidData, refKeyToUse);
         const payload: CashWithdrawalPayload = {
@@ -1795,7 +1807,13 @@ const startBiometric = async (
         const resultData = ((result as ApiDataPayload)?.data || {}) as Record<string, unknown>;
 
         if (isApiFailed(result, resultData)) {
-          notifyServiceError(getResultErrorMessage(result, resultData, "Failed to complete cash withdrawal"));
+          const failMsg = getResultErrorMessage(result, resultData, "Failed to complete cash withdrawal");
+          if (withdrawalAmount > 4000 && /reference key expired|otp session expired|invalid reference/i.test(failMsg)) {
+            setOtp("");
+            setOtpReferenceKey("");
+            setModalType("");
+          }
+          notifyServiceError(failMsg);
           return;
         }
 
@@ -1806,7 +1824,13 @@ const startBiometric = async (
         setShowReceipt(true);
       } catch (error) {
         console.error("Cash withdrawal failed:", error);
-        notifyServiceError(getErrorMessage(error, "Failed to complete cash withdrawal"));
+        const failMsg = getErrorMessage(error, "Failed to complete cash withdrawal");
+        if (withdrawalAmount > 4000 && /reference key expired|otp session expired|invalid reference/i.test(failMsg)) {
+          setOtp("");
+          setOtpReferenceKey("");
+          setModalType("");
+        }
+        notifyServiceError(failMsg);
       } finally {
         setIsFetchingService(false);
       }
@@ -1853,9 +1877,16 @@ const startBiometric = async (
       } else {
         setServiceFetchingMessage(`Step 2: Authorizing withdrawal of ₹${withdrawalAmount.toLocaleString("en-IN")} with ${bankName}...`);
         try {
+          if (withdrawalAmount > 4000 && !otpReferenceKey) {
+            notifyServiceError("OTP session expired. Please request a new OTP and retry the withdrawal.");
+            setOtp("");
+            setOtpReferenceKey("");
+            setModalType("");
+            return;
+          }
           const refKeyToUse =
             withdrawalAmount > 4000
-              ? (otpReferenceKey || getEffectiveReferenceKey() || null)
+              ? otpReferenceKey
               : null;
           const basePayload = await prepareAepsPayload(pidData, refKeyToUse);
           const payload: CashWithdrawalPayload = {
@@ -1868,7 +1899,13 @@ const startBiometric = async (
           const resultData = ((result as ApiDataPayload)?.data || {}) as Record<string, unknown>;
 
           if (isApiFailed(result, resultData)) {
-            notifyServiceError(getResultErrorMessage(result, resultData, "Failed to complete withdrawal"));
+            const failMsg = getResultErrorMessage(result, resultData, "Failed to complete withdrawal");
+            if (withdrawalAmount > 4000 && /reference key expired|otp session expired|invalid reference/i.test(failMsg)) {
+              setOtp("");
+              setOtpReferenceKey("");
+              setModalType("");
+            }
+            notifyServiceError(failMsg);
             return;
           }
 
@@ -1881,7 +1918,13 @@ const startBiometric = async (
           setShowReceipt(true);
         } catch (error) {
           console.error("Withdrawal failed:", error);
-          notifyServiceError(getErrorMessage(error, "Failed to complete withdrawal"));
+          const failMsg = getErrorMessage(error, "Failed to complete withdrawal");
+          if (withdrawalAmount > 4000 && /reference key expired|otp session expired|invalid reference/i.test(failMsg)) {
+            setOtp("");
+            setOtpReferenceKey("");
+            setModalType("");
+          }
+          notifyServiceError(failMsg);
         } finally {
           setIsFetchingService(false);
         }
@@ -2079,8 +2122,11 @@ const handleConfirmAmount = async () => {
         (responseData?.referenceKey as string) ||
         (responseData?.reference_key as string) ||
         (responseData?.refKey as string) ||
-        referenceKey ||
         "";
+
+      if (!sessionRefKey) {
+        throw new Error("OTP sent, but no session reference key was returned. Please try again.");
+      }
 
       console.log("OTP Send Response:", otpResponse, "Captured sessionRefKey:", sessionRefKey);
 
@@ -2368,7 +2414,6 @@ const handleConfirmAmount = async () => {
         response?.data?.referenceKey ||
         refKeyToUse;
       if (savedRefKey) {
-        bioKycRefKeyRef.current = savedRefKey;
         setBioKycReferenceKey(savedRefKey);
       }
 
@@ -2385,7 +2430,27 @@ const handleConfirmAmount = async () => {
     } catch (err: unknown) {
       console.error("Biometric eKYC failed:", err);
       const errorMsg = getErrorMessage(err, "Biometric eKYC verification failed. Please check scanner and retry.");
-      setBioKycError(errorMsg);
+      const lower = errorMsg.toLowerCase();
+
+      // Drop stale keys so the next Do Bio KYC refreshes from check-ekyc
+      if (
+        isActivationPendingMessage(errorMsg) ||
+        lower.includes("invalid reference") ||
+        lower.includes("invalid ref key") ||
+        lower.includes("reference key is invalid")
+      ) {
+        setBioKycReferenceKey("");
+        setEkycPrompt((prev) =>
+          prev ? { ...prev, referenceKey: "" } : prev
+        );
+        setBioKycCompletedLocally(false);
+      }
+
+      setBioKycError(
+        isActivationPendingMessage(errorMsg)
+          ? "AEPS activation is pending from the bank. Please click 'Do Bio KYC' again to retry with a fresh session."
+          : errorMsg
+      );
     } finally {
       setIsDoingBioKyc(false);
     }
@@ -2394,7 +2459,6 @@ const handleConfirmAmount = async () => {
   const handleRegisterOutlet = async () => {
     const effectiveOutletId = getEffectiveOutletId();
     const currentRefKey =
-      bioKycRefKeyRef.current ||
       bioKycReferenceKey ||
       ekycPrompt?.referenceKey ||
       "";
@@ -2429,7 +2493,6 @@ const handleConfirmAmount = async () => {
         regData?.referenceKey ||
         currentRefKey;
 
-      bioKycRefKeyRef.current = newRefKey;
       setBioKycReferenceKey(newRefKey);
       setOutletRegReferenceKey(newRefKey);
       setOutletOtp("");
@@ -2484,7 +2547,6 @@ const handleConfirmAmount = async () => {
         verifyData?.referenceKey ||
         outletRegReferenceKey;
 
-      bioKycRefKeyRef.current = finalRefKey;
       setBioKycReferenceKey(finalRefKey);
       setIsBankRegistrationCompleted(true);
       setShowOutletOtpModal(false);
@@ -2511,29 +2573,58 @@ const handleConfirmAmount = async () => {
       return;
     }
 
-    let currentRefKey =
-      bioKycRefKeyRef.current ||
-      bioKycReferenceKey ||
-      ekycPrompt?.referenceKey ||
-      "";
+    // Always refresh referenceKey (+ WADH) from check-ekyc before bio KYC.
+    // Cached/JWT/DB keys go stale after "AEPS activation pending from bank"
+    // and cause "invalid reference key" on retry.
+    let currentRefKey = "";
+    setIsCheckingKyc(true);
+    setBioKycError("");
+    try {
+      console.log("[AePS] Refreshing referenceKey via checkDoEkyc before bio KYC");
+      const res = await checkDoEkyc(effectiveOutletId, userId);
+      const prompt = readEkycPrompt(res);
+      const resData = (res as { data?: Record<string, unknown> })?.data;
+      currentRefKey =
+        prompt.referenceKey ||
+        (typeof resData?.referenceKey === "string" ? resData.referenceKey : "") ||
+        "";
 
-    // If no referenceKey is cached (e.g. the activation-pending error came from
-    // a transaction call), fetch it once from check-ekyc before capturing.
-    if (!currentRefKey) {
-      try {
-        const res = await checkDoEkyc(effectiveOutletId, userId);
-        const prompt = readEkycPrompt(res);
-        const resData = (res as { data?: Record<string, unknown> })?.data;
-        currentRefKey =
-          prompt.referenceKey ||
-          (typeof resData?.referenceKey === "string" ? resData.referenceKey : "");
-        if (currentRefKey) {
-          bioKycRefKeyRef.current = currentRefKey;
-          setBioKycReferenceKey(currentRefKey);
-        }
-      } catch {
-        // proceedWithBiometricCapture will surface the missing-key error
+      setEkycPrompt((prev) => ({
+        message: prompt.message || prev?.message || "Biometric authentication required",
+        outletId: prompt.outletId || prev?.outletId || effectiveOutletId,
+        referenceKey: currentRefKey || prev?.referenceKey || "",
+        pidOptionWadh: prompt.pidOptionWadh || prev?.pidOptionWadh || "",
+      }));
+
+      if (currentRefKey) {
+        setBioKycReferenceKey(currentRefKey);
       }
+    } catch (err: unknown) {
+      console.warn("[AePS] checkDoEkyc refresh before bio KYC failed:", err);
+      const prompt = readEkycPrompt(err);
+      currentRefKey = prompt.referenceKey || "";
+      if (currentRefKey) {
+        setBioKycReferenceKey(currentRefKey);
+      }
+      if (prompt.pidOptionWadh || prompt.referenceKey) {
+        setEkycPrompt((prev) => ({
+          message: prompt.message || prev?.message || "Biometric authentication required",
+          outletId: prompt.outletId || prev?.outletId || effectiveOutletId,
+          referenceKey: currentRefKey || prev?.referenceKey || "",
+          pidOptionWadh: prompt.pidOptionWadh || prev?.pidOptionWadh || "",
+        }));
+      }
+
+      // Fall back to any still-valid cached key only if refresh returned none
+      if (!currentRefKey) {
+        currentRefKey =
+          bioKycReferenceKey ||
+          ekycPrompt?.referenceKey ||
+          getEffectiveReferenceKey() ||
+          "";
+      }
+    } finally {
+      setIsCheckingKyc(false);
     }
 
     if (showRegisterOutlet) {
