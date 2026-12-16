@@ -794,6 +794,8 @@ export interface DownlineRetailer {
   status: "Pending" | "Approved" | "Active" | "Blocked" | "Suspended" | "Rejected";
   rawStatus: string;
   adminApproved: string;
+  registrationStatus?: string | null;
+  currentRegistrationStep?: string | null;
   registeredAt: string;
 }
 

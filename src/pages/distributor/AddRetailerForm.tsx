@@ -58,6 +58,10 @@ import {
 interface AddRetailerFormProps {
   distributorId?: string;
   distributorName?: string;
+  /** When set, resume onboarding for this specific retailer user id */
+  resumeUserId?: string;
+  /** Mobile of the retailer being resumed — used to validate the draft */
+  resumeMobile?: string;
   onExit: () => void;
   onSuccess: () => void;
 }
@@ -72,10 +76,25 @@ const STEPS = [
 
 const DRAFT_STORAGE_KEY = "subRetailerOnboardingDraftV1";
 
-const loadOnboardingDraft = (): Record<string, unknown> | null => {
+const loadOnboardingDraft = (
+  resumeUserId?: string,
+  resumeMobile?: string
+): Record<string, unknown> | null => {
   try {
     const raw = sessionStorage.getItem(DRAFT_STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as Record<string, unknown>) : null;
+    if (!raw) return null;
+    const d = JSON.parse(raw) as Record<string, unknown>;
+    // When resuming a specific retailer, ignore a draft that belongs to
+    // a different onboarding session (matched by userId, falling back to mobile).
+    if (resumeUserId) {
+      const draftUserId = d.userId != null ? String(d.userId) : "";
+      const draftMobile = d.mobile != null ? String(d.mobile) : "";
+      if (draftUserId && draftUserId !== resumeUserId) return null;
+      if (!draftUserId && draftMobile && resumeMobile && draftMobile !== resumeMobile) {
+        return null;
+      }
+    }
+    return d;
   } catch {
     return null;
   }
@@ -96,17 +115,19 @@ const extractMasterDataList = (data: unknown): MasterDataItem[] => {
 export default function AddRetailerForm({
   distributorId,
   distributorName,
+  resumeUserId,
+  resumeMobile,
   onExit,
   onSuccess,
 }: AddRetailerFormProps) {
   // Persisted onboarding draft — read once and used to initialise field state
-  const [initialDraft] = useState(loadOnboardingDraft);
+  const [initialDraft] = useState(() => loadOnboardingDraft(resumeUserId, resumeMobile));
 
   const [currentStep, setCurrentStep] = useState<number>(
     () => Number(initialDraft?.currentStep) || 1
   );
   const [userId, setUserId] = useState<string>(() => {
-    return localStorage.getItem("subRetailerUserId") || "";
+    return resumeUserId || localStorage.getItem("subRetailerUserId") || "";
   });
 
   // Global status & alerts
@@ -278,6 +299,7 @@ export default function AddRetailerForm({
   useEffect(() => {
     if (isCompletedModalOpen) return;
     const draft = {
+      userId,
       currentStep, mobile, email, panNumber, shopName, shopCategory,
       propertyType, address, city, state, stateCode, districtName,
       districtCode, pincode, latitude, longitude,
@@ -345,7 +367,7 @@ export default function AddRetailerForm({
   // On mount: reconcile session draft with the server-side registration
   // progress for the in-progress user (covers refresh in a new tab too).
   useEffect(() => {
-    const storedUserId = localStorage.getItem("subRetailerUserId");
+    const storedUserId = resumeUserId || localStorage.getItem("subRetailerUserId");
     if (!storedUserId) return;
 
     const hasDraftValue = (key: string) => Boolean(initialDraft?.[key]);
@@ -449,7 +471,7 @@ export default function AddRetailerForm({
         }
       })
       .catch(() => { /* resume is best-effort */ });
-  }, [initialDraft, loadDistricts]);
+  }, [initialDraft, loadDistricts, resumeUserId]);
 
   // Load state list on mount
   useEffect(() => {

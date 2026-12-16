@@ -11,6 +11,7 @@ import {
   Loader2,
   RefreshCw,
   Mail,
+  ArrowRight,
 } from "lucide-react";
 import AddRetailerForm from "./AddRetailerForm";
 import { useAuth } from "../../context/AuthContext";
@@ -31,6 +32,8 @@ export default function DistributorDashboard() {
   const [retailers, setRetailers] = useState<DownlineRetailer[]>([]);
   const [loading, setLoading] = useState(true);
   const [isRegisterOpen, setIsRegisterOpen] = useState(false);
+  // When set, the onboarding form resumes this specific in-progress retailer
+  const [resumeTarget, setResumeTarget] = useState<{ id: string; mobile: string } | null>(null);
 
   // Pagination state
   const [page, setPage] = useState(1);
@@ -96,12 +99,20 @@ export default function DistributorDashboard() {
   // Called when a new retailer is successfully registered
   const handleRegistrationComplete = async () => {
     setIsRegisterOpen(false);
+    setResumeTarget(null);
     try {
       await refreshUser();
     } catch (e) {
       console.warn("Failed to refresh user auth context:", e);
     }
     fetchRetailers();
+  };
+
+  // Resume an in-progress retailer onboarding from the list
+  const handleResumeRetailer = (retailer: DownlineRetailer) => {
+    localStorage.setItem("subRetailerUserId", retailer.id);
+    setResumeTarget({ id: retailer.id, mobile: retailer.mobile });
+    setIsRegisterOpen(true);
   };
 
   const getStatusBadge = (status: string, adminApproved?: string) => {
@@ -148,7 +159,12 @@ export default function DistributorDashboard() {
       <AddRetailerForm
         distributorId={user?._id || user?.id}
         distributorName={user?.fullName || "Distributor"}
-        onExit={() => setIsRegisterOpen(false)}
+        resumeUserId={resumeTarget?.id}
+        resumeMobile={resumeTarget?.mobile}
+        onExit={() => {
+          setIsRegisterOpen(false);
+          setResumeTarget(null);
+        }}
         onSuccess={handleRegistrationComplete}
       />
     );
@@ -369,14 +385,27 @@ export default function DistributorDashboard() {
 
                         {/* ACTION */}
                         <td className="px-5 py-4 text-center">
-                          <Link
-                            to={`/retailer/distributor/retailers/${retailer.id}`}
-                            className="inline-flex items-center gap-1.5 rounded-xl border border-[#7c3aed]/30 bg-[#faf7ff] px-3.5 py-2 text-xs font-bold text-[#7c3aed] shadow-sm transition hover:bg-[#7c3aed] hover:text-white"
-                            title="View retailer profile and transactions"
-                          >
-                            <Eye className="h-3.5 w-3.5" />
-                            View
-                          </Link>
+                          <div className="flex items-center justify-center gap-2">
+                            {String(retailer.registrationStatus || "").toUpperCase() === "IN_PROGRESS" && (
+                              <button
+                                type="button"
+                                onClick={() => handleResumeRetailer(retailer)}
+                                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-amber-600"
+                                title="Resume incomplete onboarding"
+                              >
+                                <ArrowRight className="h-3.5 w-3.5" />
+                                Resume
+                              </button>
+                            )}
+                            <Link
+                              to={`/retailer/distributor/retailers/${retailer.id}`}
+                              className="inline-flex items-center gap-1.5 rounded-xl border border-[#7c3aed]/30 bg-[#faf7ff] px-3.5 py-2 text-xs font-bold text-[#7c3aed] shadow-sm transition hover:bg-[#7c3aed] hover:text-white"
+                              title="View retailer profile and transactions"
+                            >
+                              <Eye className="h-3.5 w-3.5" />
+                              View
+                            </Link>
+                          </div>
                         </td>
                       </tr>
                     );
