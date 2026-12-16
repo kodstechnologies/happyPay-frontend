@@ -179,7 +179,9 @@ export default function AdminApiLogs() {
                   </td>
                   <td className="px-4 py-3">
                     <div className="text-xs font-semibold text-slate-800">{log.userName || "—"}</div>
-                    <div className="text-[11px] text-slate-400">{log.userMobile || log.userEmail || ""}</div>
+                    {log.userMobile && <div className="text-[11px] text-slate-500">{log.userMobile}</div>}
+                    {log.userEmail && <div className="text-[11px] text-slate-400">{log.userEmail}</div>}
+                    {!log.userMobile && !log.userEmail && <div className="text-[11px] text-slate-400">—</div>}
                   </td>
                   <td className="px-4 py-3">
                     <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${roleBadge(log.role)}`}>
@@ -317,7 +319,8 @@ export default function AdminApiLogs() {
                   <div className="rounded-xl border border-slate-200 p-3">
                     <p className="flex items-center gap-1 text-[10px] font-bold uppercase text-slate-400"><User className="h-3 w-3" /> User</p>
                     <p className="mt-1 text-xs font-semibold text-slate-800">{selected.userName || "—"}</p>
-                    <p className="text-[11px] text-slate-400">{selected.userMobile || selected.userEmail || ""}</p>
+                    {selected.userMobile && <p className="text-[11px] text-slate-500">{selected.userMobile}</p>}
+                    {selected.userEmail && <p className="text-[11px] text-slate-400">{selected.userEmail}</p>}
                   </div>
                   <div className="rounded-xl border border-slate-200 p-3">
                     <p className="text-[10px] font-bold uppercase text-slate-400">Role</p>
