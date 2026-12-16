@@ -39,6 +39,7 @@ import {
   updateRetailerBankDetails,
   validatePincodeApi,
   getSettlementBankList,
+  getCurrentRegistrationStep,
   type SettlementBank,
 } from "../../services/api/retailer/retailerAuthApi";
 
@@ -100,6 +101,20 @@ const STEPS = [
   { id: 5, title: "Payout", label: "Bank Account", icon: Building2 },
 ];
 
+const DRAFT_STORAGE_KEY = "subRetailerOnboardingDraftV1";
+
+const loadOnboardingDraft = (): Record<string, unknown> | null => {
+  try {
+    const raw = sessionStorage.getItem(DRAFT_STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+};
+
+const draftStr = (d: Record<string, unknown> | null, key: string) =>
+  d?.[key] != null && d[key] !== "" ? String(d[key]) : undefined;
+
 const extractMasterDataList = (data: unknown): MasterDataItem[] => {
   if (Array.isArray(data)) return data as MasterDataItem[];
   if (data && typeof data === "object" && "data" in data) {
@@ -115,7 +130,12 @@ export default function AddRetailerForm({
   onExit,
   onSuccess,
 }: AddRetailerFormProps) {
-  const [currentStep, setCurrentStep] = useState<number>(1);
+  // Persisted onboarding draft — read once and used to initialise field state
+  const [initialDraft] = useState(loadOnboardingDraft);
+
+  const [currentStep, setCurrentStep] = useState<number>(
+    () => Number(initialDraft?.currentStep) || 1
+  );
   const [userId, setUserId] = useState<string>(() => {
     return localStorage.getItem("subRetailerUserId") || "";
   });
@@ -129,12 +149,14 @@ export default function AddRetailerForm({
   // ==========================================================
   // STEP 1 STATE: Mobile Account
   // ==========================================================
-  const [mobile, setMobile] = useState("");
+  const [mobile, setMobile] = useState(() => draftStr(initialDraft, "mobile") ?? "");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [mobileOtp, setMobileOtp] = useState(["", "", "", ""]);
   const [isMobileOtpSent, setIsMobileOtpSent] = useState(false);
-  const [isMobileVerified, setIsMobileVerified] = useState(false);
+  const [isMobileVerified, setIsMobileVerified] = useState(
+    () => Boolean(initialDraft?.isMobileVerified)
+  );
   const [otpTimer, setOtpTimer] = useState<number>(0);
   const otpInputRefs = useRef<(HTMLInputElement | null)[]>([]);
 
@@ -150,35 +172,43 @@ export default function AddRetailerForm({
   // ==========================================================
   // STEP 2 STATE: Shop, Email, Master Data, Address & State
   // ==========================================================
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(() => draftStr(initialDraft, "email") ?? "");
   const [emailOtp, setEmailOtp] = useState("");
   const [isEmailOtpSent, setIsEmailOtpSent] = useState(false);
-  const [isEmailVerified, setIsEmailVerified] = useState(false);
+  const [isEmailVerified, setIsEmailVerified] = useState(
+    () => Boolean(initialDraft?.isEmailVerified)
+  );
   const [sendingEmailOtp, setSendingEmailOtp] = useState(false);
   const [verifyingEmailOtp, setVerifyingEmailOtp] = useState(false);
 
-  const [panNumber, setPanNumber] = useState("");
+  const [panNumber, setPanNumber] = useState(() => draftStr(initialDraft, "panNumber") ?? "");
   const [panFile, setPanFile] = useState<File | null>(null);
 
-  const [shopName, setShopName] = useState("");
-  const [shopCategory, setShopCategory] = useState("");
-  const [propertyType, setPropertyType] = useState("");
-  const [address, setAddress] = useState("");
-  const [city, setCity] = useState("");
-  const [state, setState] = useState(""); // <-- Requested field in user model
-  const [pincode, setPincode] = useState("");
+  const [shopName, setShopName] = useState(() => draftStr(initialDraft, "shopName") ?? "");
+  const [shopCategory, setShopCategory] = useState(() => draftStr(initialDraft, "shopCategory") ?? "");
+  const [propertyType, setPropertyType] = useState(() => draftStr(initialDraft, "propertyType") ?? "");
+  const [address, setAddress] = useState(() => draftStr(initialDraft, "address") ?? "");
+  const [city, setCity] = useState(() => draftStr(initialDraft, "city") ?? "");
+  const [state, setState] = useState(() => draftStr(initialDraft, "state") ?? ""); // <-- Requested field in user model
+  const [pincode, setPincode] = useState(() => draftStr(initialDraft, "pincode") ?? "");
   const [pincodeLoading, setPincodeLoading] = useState(false);
   const [pincodeValid, setPincodeValid] = useState(false);
   const [pincodeError, setPincodeError] = useState("");
 
-  const [latitude, setLatitude] = useState<number | null>(null);
-  const [longitude, setLongitude] = useState<number | null>(null);
+  const [latitude, setLatitude] = useState<number | null>(() =>
+    initialDraft?.latitude != null ? Number(initialDraft.latitude) : null
+  );
+  const [longitude, setLongitude] = useState<number | null>(() =>
+    initialDraft?.longitude != null ? Number(initialDraft.longitude) : null
+  );
   const [gpsDetecting, setGpsDetecting] = useState(false);
 
   const [insideShopFile, setInsideShopFile] = useState<File | null>(null);
   const [outsideShopFile, setOutsideShopFile] = useState<File | null>(null);
   const [shopLocationFile, setShopLocationFile] = useState<File | null>(null);
-  const [businessProofType, setBusinessProofType] = useState("");
+  const [businessProofType, setBusinessProofType] = useState(
+    () => draftStr(initialDraft, "businessProofType") ?? ""
+  );
   const [businessProofFile, setBusinessProofFile] = useState<File | null>(null);
 
   // Master data
@@ -189,34 +219,54 @@ export default function AddRetailerForm({
   // ==========================================================
   // STEP 3 STATE: Personal Details
   // ==========================================================
-  const [fullName, setFullName] = useState("");
-  const [fatherName, setFatherName] = useState("");
-  const [motherName, setMotherName] = useState("");
-  const [dateOfBirth, setDateOfBirth] = useState("");
-  const [gender, setGender] = useState<"M" | "F" | "T">("M");
-  const [maritalStatus, setMaritalStatus] = useState("Single");
-  const [educationalQualification, setEducationalQualification] = useState("Graduate");
+  const [fullName, setFullName] = useState(() => draftStr(initialDraft, "fullName") ?? "");
+  const [fatherName, setFatherName] = useState(() => draftStr(initialDraft, "fatherName") ?? "");
+  const [motherName, setMotherName] = useState(() => draftStr(initialDraft, "motherName") ?? "");
+  const [dateOfBirth, setDateOfBirth] = useState(() => draftStr(initialDraft, "dateOfBirth") ?? "");
+  const [gender, setGender] = useState<"M" | "F" | "T">(
+    () => (initialDraft?.gender as "M" | "F" | "T") ?? "M"
+  );
+  const [maritalStatus, setMaritalStatus] = useState(
+    () => draftStr(initialDraft, "maritalStatus") ?? "Single"
+  );
+  const [educationalQualification, setEducationalQualification] = useState(
+    () => draftStr(initialDraft, "educationalQualification") ?? "Graduate"
+  );
   const [selfieFile, setSelfieFile] = useState<File | null>(null);
   const [selfiePreview, setSelfiePreview] = useState<string | null>(null);
 
   // ==========================================================
   // STEP 4 STATE: Aadhaar Identity
   // ==========================================================
-  const [aadhaarNumber, setAadhaarNumber] = useState("");
-  const [aadhaarConsent, setAadhaarConsent] = useState(true);
-  const [aadhaarMobileLinked, setAadhaarMobileLinked] = useState<"yes" | "no">("yes");
+  const [aadhaarNumber, setAadhaarNumber] = useState(
+    () => draftStr(initialDraft, "aadhaarNumber") ?? ""
+  );
+  const [aadhaarConsent, setAadhaarConsent] = useState(
+    () => typeof initialDraft?.aadhaarConsent === "boolean"
+      ? (initialDraft.aadhaarConsent as boolean)
+      : true
+  );
+  const [aadhaarMobileLinked, setAadhaarMobileLinked] = useState<"yes" | "no">(
+    () => (initialDraft?.aadhaarMobileLinked === "no" ? "no" : "yes")
+  );
   const [aadhaarFile, setAadhaarFile] = useState<File | null>(null);
 
   // ==========================================================
   // STEP 5 STATE: Bank Details
   // ==========================================================
   const [bankList, setBankList] = useState<SettlementBank[]>([]);
-  const [bankSearch, setBankSearch] = useState("");
-  const [selectedBank, setSelectedBank] = useState<SettlementBank | null>(null);
+  const [bankSearch, setBankSearch] = useState(() => draftStr(initialDraft, "bankSearch") ?? "");
+  const [selectedBank, setSelectedBank] = useState<SettlementBank | null>(() =>
+    initialDraft?.selectedBank && typeof initialDraft.selectedBank === "object"
+      ? (initialDraft.selectedBank as SettlementBank)
+      : null
+  );
   const [isBankDropdownOpen, setIsBankDropdownOpen] = useState(false);
-  const [ifscCode, setIfscCode] = useState("");
-  const [accountNumber, setAccountNumber] = useState("");
-  const [confirmAccountNumber, setConfirmAccountNumber] = useState("");
+  const [ifscCode, setIfscCode] = useState(() => draftStr(initialDraft, "ifscCode") ?? "");
+  const [accountNumber, setAccountNumber] = useState(() => draftStr(initialDraft, "accountNumber") ?? "");
+  const [confirmAccountNumber, setConfirmAccountNumber] = useState(
+    () => draftStr(initialDraft, "confirmAccountNumber") ?? ""
+  );
   const bankDropdownRef = useRef<HTMLDivElement>(null);
 
   // Close bank dropdown when clicking outside
@@ -229,6 +279,127 @@ export default function AddRetailerForm({
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
+
+  // ==========================================================
+  // DRAFT PERSISTENCE & RESUME — survives page refresh
+  // ==========================================================
+  const onSuccessRef = useRef(onSuccess);
+  useEffect(() => {
+    onSuccessRef.current = onSuccess;
+  }, [onSuccess]);
+
+  // Persist the whole onboarding draft (non-sensitive fields only —
+  // passwords, OTPs and files are intentionally excluded) so a browser
+  // refresh doesn't lose the distributor's progress.
+  useEffect(() => {
+    if (isCompletedModalOpen) return;
+    const draft = {
+      currentStep, mobile, email, panNumber, shopName, shopCategory,
+      propertyType, address, city, state, pincode, latitude, longitude,
+      businessProofType, bankSearch, selectedBank, ifscCode,
+      accountNumber, confirmAccountNumber, fullName, fatherName,
+      motherName, dateOfBirth, gender, maritalStatus,
+      educationalQualification, aadhaarNumber, aadhaarMobileLinked,
+      aadhaarConsent, isMobileVerified, isEmailVerified,
+    };
+    try {
+      sessionStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft));
+    } catch { /* storage unavailable — ignore */ }
+  });
+
+  // On mount: reconcile session draft with the server-side registration
+  // progress for the in-progress user (covers refresh in a new tab too).
+  useEffect(() => {
+    const storedUserId = localStorage.getItem("subRetailerUserId");
+    if (!storedUserId) return;
+
+    const hasDraftValue = (key: string) => Boolean(initialDraft?.[key]);
+    const pickId = (v: unknown) =>
+      v && typeof v === "object" ? (v as { _id?: string })._id : (v as string);
+
+    getCurrentRegistrationStep({ userId: storedUserId })
+      .then((res) => {
+        const data = res?.data;
+        if (!data) return;
+        const filled = data.filledData || {};
+        const completed = (data.completedSteps || {}) as Record<string, boolean | undefined>;
+
+        // Server is authoritative for verification flags & step progress
+        const stepFlags = ["account", "shopDetails", "about", "aadhaarDetails", "bankDetails"];
+        let serverStep = 1;
+        for (let i = 0; i < stepFlags.length; i++) {
+          if (completed[stepFlags[i]]) serverStep = i + 2;
+          else break;
+        }
+        if (completed.submitted || serverStep > 5) {
+          // Registration was already completed — nothing left to resume
+          sessionStorage.removeItem(DRAFT_STORAGE_KEY);
+          localStorage.removeItem("subRetailerUserId");
+          onSuccessRef.current?.();
+          return;
+        }
+        setCurrentStep((prev) => Math.max(prev, serverStep));
+        if (completed.account || data.isMobileVerified) setIsMobileVerified(true);
+        if (data.isEmailVerified) setIsEmailVerified(true);
+
+        // Prefill only fields the draft doesn't already have
+        if (!hasDraftValue("mobile") && data.mobile) setMobile(data.mobile);
+        if (!hasDraftValue("email") && data.email) setEmail(data.email);
+        if (!hasDraftValue("panNumber") && filled.panNumber) setPanNumber(filled.panNumber);
+
+        const shop = filled.shop;
+        if (shop && typeof shop === "object") {
+          if (!hasDraftValue("shopName") && shop.name) setShopName(shop.name);
+          if (!hasDraftValue("shopCategory")) {
+            const v = pickId(shop.category);
+            if (v) setShopCategory(v);
+          }
+          if (!hasDraftValue("propertyType")) {
+            const v = pickId(shop.propertyType);
+            if (v) setPropertyType(v);
+          }
+          const addr = shop.address || {};
+          if (!hasDraftValue("address") && (shop.completeAddress || addr.addressLine)) {
+            setAddress(shop.completeAddress || addr.addressLine || "");
+          }
+          if (!hasDraftValue("city") && addr.city) setCity(addr.city);
+          if (!hasDraftValue("state") && addr.state) setState(addr.state);
+          if (!hasDraftValue("pincode") && addr.pincode) setPincode(addr.pincode);
+          if (!hasDraftValue("latitude") && shop.location?.latitude != null) {
+            setLatitude(shop.location.latitude);
+          }
+          if (!hasDraftValue("longitude") && shop.location?.longitude != null) {
+            setLongitude(shop.location.longitude);
+          }
+        }
+        if (!hasDraftValue("businessProofType")) {
+          const v = pickId(filled.businessProofType);
+          if (v) setBusinessProofType(v);
+        }
+        const full = filled.fullName || [filled.firstName, filled.lastName].filter(Boolean).join(" ");
+        if (!hasDraftValue("fullName") && full) setFullName(full);
+        if (!hasDraftValue("fatherName") && filled.fatherName) setFatherName(filled.fatherName);
+        if (!hasDraftValue("motherName") && filled.motherName) setMotherName(filled.motherName);
+        const dob = filled.dateOfBirth || filled.dob;
+        if (!hasDraftValue("dateOfBirth") && dob) setDateOfBirth(String(dob).slice(0, 10));
+        if (!hasDraftValue("gender") && filled.gender) setGender(filled.gender as "M" | "F" | "T");
+        if (!hasDraftValue("maritalStatus") && filled.maritalStatus) setMaritalStatus(filled.maritalStatus);
+        if (!hasDraftValue("educationalQualification") && filled.educationalQualification) {
+          setEducationalQualification(filled.educationalQualification);
+        }
+        if (!hasDraftValue("aadhaarNumber") && filled.aadhaarNumber) setAadhaarNumber(filled.aadhaarNumber);
+        if (!hasDraftValue("aadhaarMobileLinked") && typeof filled.aadhaarMobileLinked === "boolean") {
+          setAadhaarMobileLinked(filled.aadhaarMobileLinked ? "yes" : "no");
+        }
+        const bank = filled.primaryBank;
+        if (bank) {
+          if (!hasDraftValue("ifscCode") && bank.ifscCode) setIfscCode(bank.ifscCode);
+          if (!hasDraftValue("accountNumber") && bank.accountNumber) setAccountNumber(bank.accountNumber);
+          if (!hasDraftValue("bankSearch") && bank.bankName) setBankSearch(bank.bankName);
+        }
+      })
+      .catch(() => { /* resume is best-effort */ });
+  }, [initialDraft]);
 
   // Fetch Master Data on mount
   useEffect(() => {
@@ -658,12 +829,77 @@ export default function AddRetailerForm({
 
       // Clear local working cache
       localStorage.removeItem("subRetailerUserId");
+      try {
+        sessionStorage.removeItem(DRAFT_STORAGE_KEY);
+      } catch { /* ignore */ }
       setIsCompletedModalOpen(true);
     } catch (err: unknown) {
       showToast("error", err, "Failed to complete retailer registration. Please try again.");
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  // Full form reset — clears the persisted draft so the next
+  // onboarding starts completely fresh.
+  const resetOnboarding = () => {
+    try {
+      sessionStorage.removeItem(DRAFT_STORAGE_KEY);
+    } catch { /* ignore */ }
+    setIsCompletedModalOpen(false);
+    setCurrentStep(1);
+    setMobile("");
+    setPassword("");
+    setConfirmPassword("");
+    setMobileOtp(["", "", "", ""]);
+    setIsMobileOtpSent(false);
+    setIsMobileVerified(false);
+    setOtpTimer(0);
+    setEmail("");
+    setEmailOtp("");
+    setIsEmailOtpSent(false);
+    setIsEmailVerified(false);
+    setPanNumber("");
+    setPanFile(null);
+    setShopName("");
+    setShopCategory("");
+    setPropertyType("");
+    setAddress("");
+    setCity("");
+    setState("");
+    setPincode("");
+    setPincodeValid(false);
+    setPincodeError("");
+    setLatitude(null);
+    setLongitude(null);
+    setInsideShopFile(null);
+    setOutsideShopFile(null);
+    setShopLocationFile(null);
+    setBusinessProofType("");
+    setBusinessProofFile(null);
+    setFullName("");
+    setFatherName("");
+    setMotherName("");
+    setDateOfBirth("");
+    setGender("M");
+    setMaritalStatus("Single");
+    setEducationalQualification("Graduate");
+    setSelfieFile(null);
+    setSelfiePreview(null);
+    setAadhaarNumber("");
+    setAadhaarConsent(true);
+    setAadhaarMobileLinked("yes");
+    setAadhaarFile(null);
+    setBankSearch("");
+    setSelectedBank(null);
+    setIsBankDropdownOpen(false);
+    setIfscCode("");
+    setAccountNumber("");
+    setConfirmAccountNumber("");
+    setUserId("");
+    localStorage.removeItem("subRetailerUserId");
+    setError("");
+    setSuccessMsg("");
   };
 
   // Handle file preview utilities
@@ -978,6 +1214,27 @@ export default function AddRetailerForm({
                       Verify & Continue
                     </button>
                   </div>
+                </div>
+              )}
+
+              {/* Verified state — shown when resuming after a refresh */}
+              {isMobileVerified && (
+                <div className="flex items-center justify-between rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4">
+                  <div className="flex items-center gap-2.5">
+                    <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
+                    <div>
+                      <p className="text-sm font-bold text-emerald-800">Mobile number verified</p>
+                      <p className="text-xs text-emerald-600">+91 {mobile}</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setCurrentStep(2)}
+                    className="flex h-10 items-center gap-2 rounded-xl bg-emerald-600 px-5 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700"
+                  >
+                    Continue
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
                 </div>
               )}
 
@@ -1985,25 +2242,7 @@ export default function AddRetailerForm({
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  setIsCompletedModalOpen(false);
-                  setCurrentStep(1);
-                  setMobile("");
-                  setPassword("");
-                  setConfirmPassword("");
-                  setMobileOtp(["", "", "", ""]);
-                  setIsMobileOtpSent(false);
-                  setIsMobileVerified(false);
-                  setFullName("");
-                  setFatherName("");
-                  setMotherName("");
-                  setDateOfBirth("");
-                  setGender("M");
-                  setMaritalStatus("Single");
-                  setEducationalQualification("Graduate");
-                  setSelfieFile(null);
-                  setSelfiePreview(null);
-                }}
+                onClick={resetOnboarding}
                 className="h-11 w-full rounded-xl border border-slate-200 bg-white text-sm font-bold text-slate-600 hover:bg-slate-50"
               >
                 Onboard Another Retailer
