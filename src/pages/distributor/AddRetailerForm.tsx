@@ -39,11 +39,11 @@ import {
   updateRetailerAadhaarDetails,
   updateRetailerBankDetails,
   validatePincodeApi,
-  getSettlementBankList,
+  getBankMasterList,
   getCurrentRegistrationStep,
   fetchUpiStateListApi,
   fetchUpiDistrictApi,
-  type SettlementBank,
+  type BankMasterItem,
   type UpiState,
   type UpiDistrict,
 } from "../../services/api/retailer/retailerAuthApi";
@@ -235,11 +235,11 @@ export default function AddRetailerForm({
   // ==========================================================
   // STEP 5 STATE: Bank Details
   // ==========================================================
-  const [bankList, setBankList] = useState<SettlementBank[]>([]);
+  const [bankList, setBankList] = useState<BankMasterItem[]>([]);
   const [bankSearch, setBankSearch] = useState(() => draftStr(initialDraft, "bankSearch") ?? "");
-  const [selectedBank, setSelectedBank] = useState<SettlementBank | null>(() =>
+  const [selectedBank, setSelectedBank] = useState<BankMasterItem | null>(() =>
     initialDraft?.selectedBank && typeof initialDraft.selectedBank === "object"
-      ? (initialDraft.selectedBank as SettlementBank)
+      ? (initialDraft.selectedBank as BankMasterItem)
       : null
   );
   const [isBankDropdownOpen, setIsBankDropdownOpen] = useState(false);
@@ -498,7 +498,7 @@ export default function AddRetailerForm({
           getCategories().catch(() => [] as MasterDataItem[]),
           getPropertyTypes().catch(() => [] as MasterDataItem[]),
           getProofTypes().catch(() => [] as MasterDataItem[]),
-          getSettlementBankList(1, 100).catch(() => ({ success: false, data: [] as SettlementBank[] })),
+          getBankMasterList().catch(() => ({ success: false, data: [] as BankMasterItem[] })),
         ]);
         const catList = extractMasterDataList(catRes);
         const propList = extractMasterDataList(propRes);
@@ -925,11 +925,13 @@ export default function AddRetailerForm({
     try {
       await updateRetailerBankDetails({
         userId,
-        bankName: selectedBank?.description || bankSearch.trim(),
-        bank_code: selectedBank?.code || undefined,
+        bankName: selectedBank?.bankName || bankSearch.trim(),
+        // bank_code resolved server-side via bankMasterId (same as retailer flow)
+        bank_code: undefined,
         ifscCode: ifscCode.toUpperCase(),
         accountNumber: accountNumber.trim(),
         distributorId,
+        bankMasterId: selectedBank?._id || undefined,
       });
 
       // Clear local working cache
@@ -2247,7 +2249,7 @@ export default function AddRetailerForm({
                 <div className="flex items-center gap-2 truncate">
                   <Building2 className="h-4 w-4 text-slate-400 shrink-0" />
                   <span className="truncate">
-                    {selectedBank ? selectedBank.description : bankSearch || "Choose a bank from list"}
+                    {selectedBank ? selectedBank.bankName : bankSearch || "Choose a bank from list"}
                   </span>
                 </div>
                 <Search className="h-4 w-4 text-slate-400" />
@@ -2268,21 +2270,22 @@ export default function AddRetailerForm({
                   <div className="divide-y divide-slate-100">
                     {bankList
                       .filter((b) =>
-                        b.description.toLowerCase().includes(bankSearch.toLowerCase()) ||
-                        b.code.toLowerCase().includes(bankSearch.toLowerCase())
+                        b.bankName.toLowerCase().includes(bankSearch.toLowerCase()) ||
+                        (b.iin || "").toLowerCase().includes(bankSearch.toLowerCase())
                       )
                       .slice(0, 50)
                       .map((b) => (
                         <div
-                          key={b.code || b.description}
+                          key={b._id}
                           onClick={() => {
                             setSelectedBank(b);
+                            setBankSearch("");
                             setIsBankDropdownOpen(false);
                           }}
                           className="flex items-center justify-between p-2.5 text-xs font-semibold text-slate-700 hover:bg-violet-50 hover:text-[#7c3aed] cursor-pointer rounded-lg transition"
                         >
-                          <span>{b.description}</span>
-                          {selectedBank?.code === b.code && <Check className="h-3.5 w-3.5 text-[#7c3aed]" />}
+                          <span>{b.bankName}</span>
+                          {selectedBank?._id === b._id && <Check className="h-3.5 w-3.5 text-[#7c3aed]" />}
                         </div>
                       ))}
                   </div>
