@@ -25,6 +25,7 @@ import {
   FileText,
   Search,
   X,
+  Lock,
 } from "lucide-react";
 
 import {
@@ -129,6 +130,8 @@ export default function AddRetailerForm({
   // STEP 1 STATE: Mobile Account
   // ==========================================================
   const [mobile, setMobile] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [mobileOtp, setMobileOtp] = useState(["", "", "", ""]);
   const [isMobileOtpSent, setIsMobileOtpSent] = useState(false);
   const [isMobileVerified, setIsMobileVerified] = useState(false);
@@ -273,9 +276,25 @@ export default function AddRetailerForm({
       showToast("error", "Please enter a valid 10-digit mobile number.");
       return;
     }
+    if (!password) {
+      showToast("error", "Password is required.");
+      return;
+    }
+    if (password.length < 8) {
+      showToast("error", "Password must be at least 8 characters.");
+      return;
+    }
+    if (!/(?=.*[a-zA-Z])(?=.*\d)/.test(password)) {
+      showToast("error", "Password must contain at least one letter and one number.");
+      return;
+    }
+    if (password !== confirmPassword) {
+      showToast("error", "Passwords do not match.");
+      return;
+    }
     setIsSubmitting(true);
     try {
-      await sendRetailerRegisterOtp(mobile);
+      await sendRetailerRegisterOtp(mobile, "retailer", password, confirmPassword);
       setIsMobileOtpSent(true);
       setOtpTimer(45);
       showToast("success", "OTP has been sent to +91 " + mobile);
@@ -326,7 +345,7 @@ export default function AddRetailerForm({
         distributorId,
       });
 
-      const newUserId = res?.data?.user?._id;
+      const newUserId = res?.data?.user?._id || res?.data?.user?.id;
       if (!newUserId) {
         throw new Error("Unable to retrieve created user identifier.");
       }
@@ -843,6 +862,54 @@ export default function AddRetailerForm({
                   )}
                 </div>
               </div>
+
+              {/* Login Password for the Retailer */}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <label className="text-xs font-bold uppercase tracking-wider text-slate-600">
+                    Set Login Password <span className="text-rose-500">*</span>
+                  </label>
+                  <div className="relative">
+                    <Lock className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <input
+                      type="password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Min. 8 chars, letter + number"
+                      disabled={isMobileOtpSent && !isMobileVerified}
+                      className="h-12 w-full rounded-2xl border border-slate-200 bg-slate-50/60 pl-11 pr-4 text-sm font-semibold text-slate-900 outline-none transition focus:border-[#7c3aed] focus:bg-white focus:ring-4 focus:ring-violet-500/10 disabled:opacity-75"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-xs font-bold uppercase tracking-wider text-slate-600">
+                    Confirm Password <span className="text-rose-500">*</span>
+                  </label>
+                  <div className="relative">
+                    <Lock className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <input
+                      type="password"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder="Re-enter password"
+                      disabled={isMobileOtpSent && !isMobileVerified}
+                      className={`h-12 w-full rounded-2xl border pl-11 pr-4 text-sm font-semibold outline-none transition focus:bg-white focus:ring-4 focus:ring-violet-500/10 disabled:opacity-75 ${
+                        confirmPassword && confirmPassword !== password
+                          ? "border-rose-300 bg-rose-50/30 text-rose-900"
+                          : "border-slate-200 bg-slate-50/60 text-slate-900 focus:border-[#7c3aed]"
+                      }`}
+                    />
+                  </div>
+                  {confirmPassword && confirmPassword !== password && (
+                    <p className="text-[11px] font-semibold text-rose-500">Passwords do not match.</p>
+                  )}
+                </div>
+              </div>
+
+              <p className="text-[11px] text-slate-400 -mt-2">
+                The retailer can use this password with their mobile number to log in to the HappyPay app.
+              </p>
 
               {/* 4-Digit Segmented OTP Input */}
               {isMobileOtpSent && !isMobileVerified && (
@@ -1922,6 +1989,8 @@ export default function AddRetailerForm({
                   setIsCompletedModalOpen(false);
                   setCurrentStep(1);
                   setMobile("");
+                  setPassword("");
+                  setConfirmPassword("");
                   setMobileOtp(["", "", "", ""]);
                   setIsMobileOtpSent(false);
                   setIsMobileVerified(false);
