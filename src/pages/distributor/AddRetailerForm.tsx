@@ -1,5 +1,5 @@
 import { showToast } from "../../utils/toast";
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -26,6 +26,7 @@ import {
   Search,
   X,
   Lock,
+  ChevronDown,
 } from "lucide-react";
 
 import {
@@ -40,7 +41,11 @@ import {
   validatePincodeApi,
   getSettlementBankList,
   getCurrentRegistrationStep,
+  fetchUpiStateListApi,
+  fetchUpiDistrictApi,
   type SettlementBank,
+  type UpiState,
+  type UpiDistrict,
 } from "../../services/api/retailer/retailerAuthApi";
 
 import {
@@ -56,42 +61,6 @@ interface AddRetailerFormProps {
   onExit: () => void;
   onSuccess: () => void;
 }
-
-const INDIAN_STATES = [
-  "Andhra Pradesh",
-  "Arunachal Pradesh",
-  "Assam",
-  "Bihar",
-  "Chhattisgarh",
-  "Goa",
-  "Gujarat",
-  "Haryana",
-  "Himachal Pradesh",
-  "Jharkhand",
-  "Karnataka",
-  "Kerala",
-  "Madhya Pradesh",
-  "Maharashtra",
-  "Manipur",
-  "Meghalaya",
-  "Mizoram",
-  "Nagaland",
-  "Odisha",
-  "Punjab",
-  "Rajasthan",
-  "Sikkim",
-  "Tamil Nadu",
-  "Telangana",
-  "Tripura",
-  "Uttar Pradesh",
-  "Uttarakhand",
-  "West Bengal",
-  "Delhi",
-  "Jammu and Kashmir",
-  "Ladakh",
-  "Puducherry",
-  "Chandigarh",
-];
 
 const STEPS = [
   { id: 1, title: "Account", label: "Mobile Verification", icon: Phone },
@@ -190,10 +159,21 @@ export default function AddRetailerForm({
   const [address, setAddress] = useState(() => draftStr(initialDraft, "address") ?? "");
   const [city, setCity] = useState(() => draftStr(initialDraft, "city") ?? "");
   const [state, setState] = useState(() => draftStr(initialDraft, "state") ?? ""); // <-- Requested field in user model
+  const [stateCode, setStateCode] = useState(() => draftStr(initialDraft, "stateCode") ?? "");
+  const [districtName, setDistrictName] = useState(() => draftStr(initialDraft, "districtName") ?? "");
+  const [districtCode, setDistrictCode] = useState(() => draftStr(initialDraft, "districtCode") ?? "");
   const [pincode, setPincode] = useState(() => draftStr(initialDraft, "pincode") ?? "");
   const [pincodeLoading, setPincodeLoading] = useState(false);
   const [pincodeValid, setPincodeValid] = useState(false);
   const [pincodeError, setPincodeError] = useState("");
+
+  // State / District dropdown data (UPI master)
+  const [stateList, setStateList] = useState<UpiState[]>([]);
+  const [districtList, setDistrictList] = useState<UpiDistrict[]>([]);
+  const [statesLoading, setStatesLoading] = useState(true);
+  const [districtsLoading, setDistrictsLoading] = useState(false);
+  const [districtDropdownOpen, setDistrictDropdownOpen] = useState(false);
+  const districtDropdownRef = useRef<HTMLDivElement>(null);
 
   const [latitude, setLatitude] = useState<number | null>(() =>
     initialDraft?.latitude != null ? Number(initialDraft.latitude) : null
@@ -269,11 +249,14 @@ export default function AddRetailerForm({
   );
   const bankDropdownRef = useRef<HTMLDivElement>(null);
 
-  // Close bank dropdown when clicking outside
+  // Close bank & district dropdowns when clicking outside
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (bankDropdownRef.current && !bankDropdownRef.current.contains(e.target as Node)) {
         setIsBankDropdownOpen(false);
+      }
+      if (districtDropdownRef.current && !districtDropdownRef.current.contains(e.target as Node)) {
+        setDistrictDropdownOpen(false);
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
@@ -295,7 +278,8 @@ export default function AddRetailerForm({
     if (isCompletedModalOpen) return;
     const draft = {
       currentStep, mobile, email, panNumber, shopName, shopCategory,
-      propertyType, address, city, state, pincode, latitude, longitude,
+      propertyType, address, city, state, stateCode, districtName,
+      districtCode, pincode, latitude, longitude,
       businessProofType, bankSearch, selectedBank, ifscCode,
       accountNumber, confirmAccountNumber, fullName, fatherName,
       motherName, dateOfBirth, gender, maritalStatus,
@@ -306,6 +290,56 @@ export default function AddRetailerForm({
       sessionStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft));
     } catch { /* storage unavailable — ignore */ }
   });
+
+  // ==========================================================
+  // STATE & DISTRICT MASTER DATA (UPI lookup — same as retailer flow)
+  // ==========================================================
+  const extractNamedList = (raw: unknown): Array<{ code: string; description: string }> => {
+    let data: unknown = raw;
+    if (data && typeof data === "object" && "data" in data) {
+      const inner = (data as { data: unknown }).data;
+      if (inner && typeof inner === "object" && "data" in inner) {
+        data = (inner as { data: unknown }).data;
+      } else {
+        data = inner;
+      }
+    }
+    const pick = (v: unknown) => {
+      if (!Array.isArray(v)) return [];
+      return (v as Array<Record<string, unknown>>)
+        .map((i) => ({
+          code: String(i.code ?? i.stateCode ?? i.districtCode ?? ""),
+          description: String(i.description ?? i.stateName ?? i.districtName ?? ""),
+        }))
+        .filter((i) => i.code || i.description);
+    };
+    if (Array.isArray(data)) return pick(data);
+    if (data && typeof data === "object") {
+      const o = data as Record<string, unknown>;
+      return pick(o.districts ?? o.states ?? o.data ?? o.stateList ?? o.districtList);
+    }
+    return [];
+  };
+
+  const loadDistricts = useCallback(async (code: string) => {
+    if (!code) {
+      setDistrictList([]);
+      return;
+    }
+    setDistrictsLoading(true);
+    try {
+      const res = await fetchUpiDistrictApi(code, 1, 100);
+      const list = extractNamedList(res?.data).map((i) => ({
+        districtCode: i.code,
+        districtName: i.description,
+      }));
+      setDistrictList(list);
+    } catch {
+      setDistrictList([]);
+    } finally {
+      setDistrictsLoading(false);
+    }
+  }, []);
 
   // On mount: reconcile session draft with the server-side registration
   // progress for the in-progress user (covers refresh in a new tab too).
@@ -347,6 +381,9 @@ export default function AddRetailerForm({
         if (!hasDraftValue("email") && data.email) setEmail(data.email);
         if (!hasDraftValue("panNumber") && filled.panNumber) setPanNumber(filled.panNumber);
 
+        let resumedStateCode = hasDraftValue("stateCode")
+          ? String(initialDraft?.stateCode)
+          : "";
         const shop = filled.shop;
         if (shop && typeof shop === "object") {
           if (!hasDraftValue("shopName") && shop.name) setShopName(shop.name);
@@ -364,6 +401,12 @@ export default function AddRetailerForm({
           }
           if (!hasDraftValue("city") && addr.city) setCity(addr.city);
           if (!hasDraftValue("state") && addr.state) setState(addr.state);
+          if (!hasDraftValue("stateCode") && addr.stateCode) {
+            setStateCode(addr.stateCode);
+            resumedStateCode = String(addr.stateCode);
+          }
+          if (!hasDraftValue("districtName") && addr.districtName) setDistrictName(addr.districtName);
+          if (!hasDraftValue("districtCode") && addr.districtCode) setDistrictCode(addr.districtCode);
           if (!hasDraftValue("pincode") && addr.pincode) setPincode(addr.pincode);
           if (!hasDraftValue("latitude") && shop.location?.latitude != null) {
             setLatitude(shop.location.latitude);
@@ -372,6 +415,8 @@ export default function AddRetailerForm({
             setLongitude(shop.location.longitude);
           }
         }
+        // Load districts for a resumed state selection
+        if (resumedStateCode) void loadDistricts(resumedStateCode);
         if (!hasDraftValue("businessProofType")) {
           const v = pickId(filled.businessProofType);
           if (v) setBusinessProofType(v);
@@ -399,7 +444,46 @@ export default function AddRetailerForm({
         }
       })
       .catch(() => { /* resume is best-effort */ });
-  }, [initialDraft]);
+  }, [initialDraft, loadDistricts]);
+
+  // Load state list on mount
+  useEffect(() => {
+    let cancelled = false;
+    fetchUpiStateListApi()
+      .then((res) => {
+        if (cancelled) return;
+        const list = extractNamedList(res?.data).map((i) => ({
+          stateCode: i.code,
+          stateName: i.description,
+        }));
+        setStateList(list);
+      })
+      .catch(() => { /* state list optional — user can still submit state name */ })
+      .finally(() => {
+        if (!cancelled) setStatesLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleStateSelect = (code: string) => {
+    setStateCode(code);
+    const found = stateList.find((s) => s.stateCode === code);
+    setState(found?.stateName || code);
+    setDistrictName("");
+    setDistrictCode("");
+    setDistrictList([]);
+    setDistrictDropdownOpen(false);
+    if (code) void loadDistricts(code);
+  };
+
+  const handleDistrictSelect = (code: string) => {
+    setDistrictCode(code);
+    const found = districtList.find((d) => d.districtCode === code);
+    setDistrictName(found?.districtName || code);
+    setDistrictDropdownOpen(false);
+  };
 
   // Fetch Master Data on mount
   useEffect(() => {
@@ -597,7 +681,20 @@ export default function AddRetailerForm({
         if (res?.data) {
           setPincodeValid(true);
           if (res.data.city && !city) setCity(res.data.city);
-          if (res.data.state) setState(res.data.state);
+          if (res.data.state) {
+            setState(res.data.state);
+            // Try to resolve the UPI state code so districts can load
+            const match = stateList.find(
+              (s) => s.stateName.toLowerCase() === String(res.data.state).toLowerCase()
+            );
+            if (match && match.stateCode !== stateCode) {
+              setStateCode(match.stateCode);
+              setDistrictName("");
+              setDistrictCode("");
+              setDistrictList([]);
+              void loadDistricts(match.stateCode);
+            }
+          }
         } else {
           setPincodeError("Pincode not recognized.");
         }
@@ -692,7 +789,10 @@ export default function AddRetailerForm({
         address: address.trim(),
         city: city.trim(),
         state: state.trim(),
+        stateCode: stateCode || undefined,
         pincode: pincode.trim(),
+        districtName: districtName || undefined,
+        districtCode: districtCode || undefined,
         latitude,
         longitude,
         businessProofType,
@@ -867,6 +967,11 @@ export default function AddRetailerForm({
     setAddress("");
     setCity("");
     setState("");
+    setStateCode("");
+    setDistrictName("");
+    setDistrictCode("");
+    setDistrictList([]);
+    setDistrictDropdownOpen(false);
     setPincode("");
     setPincodeValid(false);
     setPincodeError("");
@@ -1479,7 +1584,7 @@ export default function AddRetailerForm({
               />
             </div>
 
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
               {/* Pincode with real-time validator */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
@@ -1517,21 +1622,77 @@ export default function AddRetailerForm({
                 />
               </div>
 
-              {/* State (Added to User Model & Form) */}
+              {/* State (UPI master list — same as retailer registration) */}
               <div className="space-y-2">
                 <label className="text-xs font-bold uppercase tracking-wider text-slate-600">
                   State <span className="text-rose-500">*</span>
                 </label>
-                <select
-                  value={state}
-                  onChange={(e) => setState(e.target.value)}
-                  className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3 text-sm font-semibold text-slate-800 outline-none transition focus:border-[#7c3aed] focus:bg-white"
+                <div className="relative">
+                  <select
+                    value={stateCode}
+                    onChange={(e) => handleStateSelect(e.target.value)}
+                    disabled={statesLoading}
+                    className="h-11 w-full appearance-none rounded-xl border border-slate-200 bg-slate-50/60 px-3 pr-9 text-sm font-semibold text-slate-800 outline-none transition focus:border-[#7c3aed] focus:bg-white disabled:opacity-60"
+                  >
+                    <option value="">{statesLoading ? "Loading..." : "Select State"}</option>
+                    {stateList.map((s) => (
+                      <option key={s.stateCode} value={s.stateCode}>{s.stateName}</option>
+                    ))}
+                  </select>
+                  <div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2">
+                    {statesLoading ? (
+                      <Loader2 className="h-4 w-4 animate-spin text-[#7c3aed]" />
+                    ) : (
+                      <ChevronDown className="h-4 w-4 text-slate-400" />
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* District (depends on selected state) */}
+              <div className="space-y-2 relative" ref={districtDropdownRef}>
+                <label className="text-xs font-bold uppercase tracking-wider text-slate-600">
+                  District <span className="text-rose-500">*</span>
+                </label>
+                <div
+                  onClick={() => stateCode && setDistrictDropdownOpen((p) => !p)}
+                  className={`flex h-11 w-full cursor-pointer items-center justify-between rounded-xl border px-3 text-sm font-semibold transition ${districtCode
+                    ? "border-slate-200 bg-slate-50/60 text-slate-900"
+                    : "border-slate-200 bg-slate-50/60 text-slate-400"
+                    } ${!stateCode ? "cursor-not-allowed opacity-60" : "hover:bg-white"}`}
                 >
-                  <option value="">Select State</option>
-                  {INDIAN_STATES.map((st) => (
-                    <option key={st} value={st}>{st}</option>
-                  ))}
-                </select>
+                  <span className="truncate">
+                    {districtName || (stateCode ? "Select District" : "Select state first")}
+                  </span>
+                  {districtsLoading ? (
+                    <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#7c3aed]" />
+                  ) : (
+                    <ChevronDown className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${districtDropdownOpen ? "rotate-180" : ""}`} />
+                  )}
+                </div>
+
+                {districtDropdownOpen && stateCode && (
+                  <div className="absolute left-0 right-0 top-full z-20 mt-2 max-h-60 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-xl">
+                    {districtList.length === 0 && !districtsLoading && (
+                      <p className="px-3 py-2.5 text-xs text-slate-400">No districts found</p>
+                    )}
+                    {districtList.map((d) => (
+                      <div
+                        key={d.districtCode}
+                        onClick={() => handleDistrictSelect(d.districtCode)}
+                        className={`cursor-pointer rounded-lg px-3 py-2.5 text-xs font-semibold transition hover:bg-violet-50 hover:text-[#7c3aed] ${districtCode === d.districtCode ? "bg-violet-50 text-[#7c3aed]" : "text-slate-700"
+                          }`}
+                      >
+                        {d.districtName}
+                      </div>
+                    ))}
+                    {districtsLoading && (
+                      <p className="flex items-center gap-2 px-3 py-2.5 text-xs font-semibold text-[#7c3aed]">
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading districts...
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           </div>
