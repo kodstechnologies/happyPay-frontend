@@ -226,8 +226,9 @@ export default function SettlementToBank() {
         accountType: selectedBank.accountType || "Savings Account",
         branchName: selectedBank.branchName || "",
         benMobile: retailer?.mobile || "",
-        bank_name: selectedBank.bank_code || selectedBank.name || "",
-        bankMasterId: selectedBank.bankMasterId || undefined,
+        // bank-info API already resolves the payout bank code (stored
+        // bank_code or BankMaster fallback) — send it directly as bank_name.
+        bank_name: selectedBank.bank_code || "",
         beneficiary_name: retailer?.fullName || "",
         ifsc: selectedBank.ifscCode,
         account_number: selectedBank.accountNumber,
