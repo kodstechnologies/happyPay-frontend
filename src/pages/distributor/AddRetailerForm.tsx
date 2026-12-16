@@ -199,7 +199,8 @@ export default function AddRetailerForm({
   // ==========================================================
   // STEP 3 STATE: Personal Details
   // ==========================================================
-  const [fullName, setFullName] = useState(() => draftStr(initialDraft, "fullName") ?? "");
+  const [firstName, setFirstName] = useState(() => draftStr(initialDraft, "firstName") ?? "");
+  const [lastName, setLastName] = useState(() => draftStr(initialDraft, "lastName") ?? "");
   const [fatherName, setFatherName] = useState(() => draftStr(initialDraft, "fatherName") ?? "");
   const [motherName, setMotherName] = useState(() => draftStr(initialDraft, "motherName") ?? "");
   const [dateOfBirth, setDateOfBirth] = useState(() => draftStr(initialDraft, "dateOfBirth") ?? "");
@@ -281,7 +282,7 @@ export default function AddRetailerForm({
       propertyType, address, city, state, stateCode, districtName,
       districtCode, pincode, latitude, longitude,
       businessProofType, bankSearch, selectedBank, ifscCode,
-      accountNumber, confirmAccountNumber, fullName, fatherName,
+      accountNumber, confirmAccountNumber, firstName, lastName, fatherName,
       motherName, dateOfBirth, gender, maritalStatus,
       educationalQualification, aadhaarNumber, aadhaarMobileLinked,
       aadhaarConsent, isMobileVerified, isEmailVerified,
@@ -421,8 +422,12 @@ export default function AddRetailerForm({
           const v = pickId(filled.businessProofType);
           if (v) setBusinessProofType(v);
         }
-        const full = filled.fullName || [filled.firstName, filled.lastName].filter(Boolean).join(" ");
-        if (!hasDraftValue("fullName") && full) setFullName(full);
+        if (!hasDraftValue("firstName")) {
+          const fn = filled.firstName
+            || (filled.fullName ? String(filled.fullName).trim().split(/\s+/)[0] : "");
+          if (fn) setFirstName(fn);
+        }
+        if (!hasDraftValue("lastName") && filled.lastName) setLastName(filled.lastName);
         if (!hasDraftValue("fatherName") && filled.fatherName) setFatherName(filled.fatherName);
         if (!hasDraftValue("motherName") && filled.motherName) setMotherName(filled.motherName);
         const dob = filled.dateOfBirth || filled.dob;
@@ -818,8 +823,8 @@ export default function AddRetailerForm({
   // ==========================================================
   const handleSaveAboutDetails = async () => {
     setError("");
-    if (!fullName.trim()) {
-      setError("Full name is required.");
+    if (!firstName.trim()) {
+      setError("First name is required.");
       return;
     }
     if (!dateOfBirth) {
@@ -835,7 +840,8 @@ export default function AddRetailerForm({
     try {
       await updateRetailerAboutDetails({
         userId,
-        firstName: fullName.trim(),
+        firstName: firstName.trim(),
+        lastName: lastName.trim() || "NA",
         fatherName: fatherName.trim(),
         motherName: motherName.trim(),
         dateOfBirth,
@@ -843,7 +849,6 @@ export default function AddRetailerForm({
         maritalStatus,
         educationalQualification,
         selfie: selfieFile,
-        lastName: "",
       });
 
       showToast("success", "Personal details saved successfully!");
@@ -982,7 +987,8 @@ export default function AddRetailerForm({
     setShopLocationFile(null);
     setBusinessProofType("");
     setBusinessProofFile(null);
-    setFullName("");
+    setFirstName("");
+    setLastName("");
     setFatherName("");
     setMotherName("");
     setDateOfBirth("");
@@ -1006,6 +1012,8 @@ export default function AddRetailerForm({
     setError("");
     setSuccessMsg("");
   };
+
+  const displayName = [firstName, lastName].filter(Boolean).join(" ").trim();
 
   // Handle file preview utilities
   const handleFileChange = (
@@ -1870,21 +1878,35 @@ export default function AddRetailerForm({
           </div>
 
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-            {/* Full Name */}
+            {/* First Name */}
             <div className="space-y-2">
               <label className="text-xs font-bold uppercase tracking-wider text-slate-600">
-                Full Legal Name <span className="text-rose-500">*</span>
+                First Name <span className="text-rose-500">*</span>
               </label>
               <div className="relative">
                 <UserRound className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                 <input
                   type="text"
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
+                  value={firstName}
+                  onChange={(e) => setFirstName(e.target.value)}
                   placeholder="As per PAN card and Aadhaar"
                   className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50/60 pl-11 pr-4 text-sm font-semibold text-slate-900 outline-none transition focus:border-[#7c3aed] focus:bg-white focus:ring-4 focus:ring-violet-500/10"
                 />
               </div>
+            </div>
+
+            {/* Last Name */}
+            <div className="space-y-2">
+              <label className="text-xs font-bold uppercase tracking-wider text-slate-600">
+                Last Name <span className="text-[11px] font-semibold normal-case text-slate-400">(Optional)</span>
+              </label>
+              <input
+                type="text"
+                value={lastName}
+                onChange={(e) => setLastName(e.target.value)}
+                placeholder="Leave blank if not applicable"
+                className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50/60 px-4 text-sm font-semibold text-slate-900 outline-none transition focus:border-[#7c3aed] focus:bg-white"
+              />
             </div>
 
             {/* Father's Name */}
@@ -2326,7 +2348,7 @@ export default function AddRetailerForm({
             <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
               <div className="rounded-xl bg-white p-3 shadow-xs">
                 <span className="text-slate-400 block text-[10px]">Merchant</span>
-                <span className="font-bold text-slate-900 truncate block">{fullName || "Not set"}</span>
+                <span className="font-bold text-slate-900 truncate block">{displayName || "Not set"}</span>
                 <span className="text-slate-500 font-mono text-[11px]">+91 {mobile}</span>
               </div>
               <div className="rounded-xl bg-white p-3 shadow-xs">
@@ -2391,7 +2413,7 @@ export default function AddRetailerForm({
             </div>
             <h3 className="text-xl font-black text-slate-900">Retailer Successfully Onboarded!</h3>
             <p className="text-xs text-slate-500 leading-relaxed">
-              <strong>{fullName}</strong> ({shopName}) has been registered and mapped under your downline network. Identity documents have been forwarded for administrative KYC verification.
+              <strong>{displayName || "The retailer"}</strong> ({shopName}) has been registered and mapped under your downline network. Identity documents have been forwarded for administrative KYC verification.
             </p>
             <div className="pt-2 flex flex-col gap-2">
               <button
