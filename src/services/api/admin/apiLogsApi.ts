@@ -17,6 +17,8 @@ export interface ApiErrorLogItem {
   requestBody?: unknown;
   apiResponse?: unknown;
   providerResponse?: unknown;
+  providerRoute?: string;
+  providerUrl?: string;
   stack?: string;
   createdAt: string;
 }

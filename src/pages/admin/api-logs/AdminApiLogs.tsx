@@ -191,6 +191,13 @@ export default function AdminApiLogs() {
                   <td className="px-4 py-3">
                     <span className={`text-xs font-bold ${methodColor(log.method)}`}>{log.method}</span>{" "}
                     <span className="text-xs text-slate-600 break-all">{log.url}</span>
+                    {log.providerRoute && (
+                      <div className="mt-1">
+                        <span className="inline-flex items-center rounded-md bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-700" title={log.providerUrl || log.providerRoute}>
+                          → {log.providerRoute}
+                        </span>
+                      </div>
+                    )}
                   </td>
                   <td className="px-4 py-3">
                     <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${statusColor(log.statusCode)}`}>
@@ -343,6 +350,16 @@ export default function AdminApiLogs() {
                     <p className="mt-1 truncate text-[10px] text-slate-400" title={selected.userAgent}>{selected.userAgent}</p>
                   )}
                 </div>
+
+                {(selected.providerRoute || selected.providerUrl) && (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-amber-700">Provider API Route</p>
+                    <p className="mt-1 break-all text-xs font-semibold text-amber-900">{selected.providerUrl || selected.providerRoute}</p>
+                    {selected.providerRoute && selected.providerUrl && (
+                      <p className="mt-0.5 break-all text-[10px] text-amber-700">{selected.providerRoute}</p>
+                    )}
+                  </div>
+                )}
 
                 <JsonBlock title="Request Body (sanitized)" data={selected.requestBody} accent="text-slate-600" />
                 <JsonBlock title="Our API Response" data={selected.apiResponse} accent="text-[#315bd1]" />

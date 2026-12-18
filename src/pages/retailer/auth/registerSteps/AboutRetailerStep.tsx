@@ -48,6 +48,7 @@ const AboutRetailerStep = forwardRef<
   const selfieInputRef = useRef<HTMLInputElement | null>(null);
 
   const [firstName, setFirstName] = useState("");
+  const [middleName, setMiddleName] = useState("");
   const [lastName, setLastName] = useState("");
   const [selfie, setSelfie] = useState<File | null>(null);
   const [existingSelfie, setExistingSelfie] = useState<string | null>(null);
@@ -82,6 +83,10 @@ const AboutRetailerStep = forwardRef<
     if (initialData) {
       if (initialData.firstName) {
         setFirstName(initialData.firstName || "");
+      }
+
+      if (initialData.middleName) {
+        setMiddleName(initialData.middleName || "");
       }
 
       if (initialData.lastName) {
@@ -204,6 +209,7 @@ const AboutRetailerStep = forwardRef<
       await updateRetailerAboutDetails({
         userId,
         firstName: firstName.trim(),
+        middleName: middleName.trim(),
         lastName: lastName.trim() || "NA",
         dateOfBirth: dateOfBirth,
         gender: genderCode,
@@ -255,6 +261,32 @@ const AboutRetailerStep = forwardRef<
             onChange={(e) => setFirstName(e.target.value)}
             placeholder="Enter your first name"
             className={`h-[54px] w-full rounded-xl border bg-[#fafbfd] pl-12 pr-5 text-[14px] font-medium text-[#172033] outline-none transition-all placeholder:text-[#a1a8b5] focus:border-[#7c3aed] focus:bg-white focus:ring-4 focus:ring-[#7c3aed]/10 ${firstName ? "border-[#7c3aed]" : "border-[#dfe3e9]"
+              }`}
+          />
+        </div>
+      </div>
+
+      {/* MIDDLE NAME */}
+      <div>
+        <label
+          htmlFor="retailer-middle-name"
+          className="mb-2.5 block text-[14px] font-semibold text-[#172033]"
+        >
+          Middle Name <span className="text-[12px] text-[#8992a3] font-normal">(Optional)</span>
+        </label>
+        <div className="relative">
+          <UserRound
+            className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[#8992a3]"
+            strokeWidth={2}
+          />
+          <input
+            id="retailer-middle-name"
+            name="middleName"
+            type="text"
+            value={middleName}
+            onChange={(e) => setMiddleName(e.target.value)}
+            placeholder="Enter your middle name"
+            className={`h-[54px] w-full rounded-xl border bg-[#fafbfd] pl-12 pr-5 text-[14px] font-medium text-[#172033] outline-none transition-all placeholder:text-[#a1a8b5] focus:border-[#7c3aed] focus:bg-white focus:ring-4 focus:ring-[#7c3aed]/10 ${middleName ? "border-[#7c3aed]" : "border-[#dfe3e9]"
               }`}
           />
         </div>

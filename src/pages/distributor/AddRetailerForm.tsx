@@ -221,6 +221,7 @@ export default function AddRetailerForm({
   // STEP 3 STATE: Personal Details
   // ==========================================================
   const [firstName, setFirstName] = useState(() => draftStr(initialDraft, "firstName") ?? "");
+  const [middleName, setMiddleName] = useState(() => draftStr(initialDraft, "middleName") ?? "");
   const [lastName, setLastName] = useState(() => draftStr(initialDraft, "lastName") ?? "");
   const [fatherName, setFatherName] = useState(() => draftStr(initialDraft, "fatherName") ?? "");
   const [motherName, setMotherName] = useState(() => draftStr(initialDraft, "motherName") ?? "");
@@ -304,7 +305,7 @@ export default function AddRetailerForm({
       propertyType, address, city, state, stateCode, districtName,
       districtCode, pincode, latitude, longitude,
       businessProofType, bankSearch, selectedBank, ifscCode,
-      accountNumber, confirmAccountNumber, firstName, lastName, fatherName,
+      accountNumber, confirmAccountNumber, firstName, middleName, lastName, fatherName,
       motherName, dateOfBirth, gender, maritalStatus,
       educationalQualification, aadhaarNumber, aadhaarMobileLinked,
       aadhaarConsent, isMobileVerified, isEmailVerified,
@@ -449,6 +450,7 @@ export default function AddRetailerForm({
             || (filled.fullName ? String(filled.fullName).trim().split(/\s+/)[0] : "");
           if (fn) setFirstName(fn);
         }
+        if (!hasDraftValue("middleName") && filled.middleName) setMiddleName(filled.middleName);
         if (!hasDraftValue("lastName") && filled.lastName) setLastName(filled.lastName);
         if (!hasDraftValue("fatherName") && filled.fatherName) setFatherName(filled.fatherName);
         if (!hasDraftValue("motherName") && filled.motherName) setMotherName(filled.motherName);
@@ -863,6 +865,7 @@ export default function AddRetailerForm({
       await updateRetailerAboutDetails({
         userId,
         firstName: firstName.trim(),
+        middleName: middleName.trim(),
         lastName: lastName.trim() || "NA",
         fatherName: fatherName.trim(),
         motherName: motherName.trim(),
@@ -1037,7 +1040,7 @@ export default function AddRetailerForm({
     setSuccessMsg("");
   };
 
-  const displayName = [firstName, lastName].filter(Boolean).join(" ").trim();
+  const displayName = [firstName, middleName, lastName].filter(Boolean).join(" ").trim();
 
   // Handle file preview utilities
   const handleFileChange = (
@@ -1917,6 +1920,20 @@ export default function AddRetailerForm({
                   className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50/60 pl-11 pr-4 text-sm font-semibold text-slate-900 outline-none transition focus:border-[#7c3aed] focus:bg-white focus:ring-4 focus:ring-violet-500/10"
                 />
               </div>
+            </div>
+
+            {/* Middle Name */}
+            <div className="space-y-2">
+              <label className="text-xs font-bold uppercase tracking-wider text-slate-600">
+                Middle Name <span className="text-[11px] font-semibold normal-case text-slate-400">(Optional)</span>
+              </label>
+              <input
+                type="text"
+                value={middleName}
+                onChange={(e) => setMiddleName(e.target.value)}
+                placeholder="Middle name (if any)"
+                className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50/60 px-4 text-sm font-semibold text-slate-900 outline-none transition focus:border-[#7c3aed] focus:bg-white"
+              />
             </div>
 
             {/* Last Name */}

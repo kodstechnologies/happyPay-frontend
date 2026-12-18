@@ -167,6 +167,7 @@ export interface CurrentRegistrationStepResult {
     businessProofType: string | { _id: string; name: string } | null;
     businessProofDocument: string | null;
     firstName?: string | null;
+    middleName?: string | null;
     fullName?: string | null;
     name?: string | null;
     lastName?: string | null;
@@ -380,6 +381,7 @@ export interface UpdateAboutResult {
 export interface UpdateAboutPayload {
   userId: string;
   firstName: string;
+  middleName?: string;
   lastName: string;
   dateOfBirth: string;
   gender: "M" | "F" | "T";   // ← narrowed
@@ -395,6 +397,7 @@ export function updateRetailerAboutDetails(payload: UpdateAboutPayload) {
   const fd = new FormData();
   fd.append("userId", payload.userId);
   fd.append("firstName", payload.firstName);
+  fd.append("middleName", payload.middleName ?? "");
   fd.append("lastName", payload.lastName);
   fd.append("dateOfBirth", payload.dateOfBirth);
   fd.append("gender", payload.gender);
@@ -694,6 +697,7 @@ export interface RetailerUser {
   mobile: string;
   email: string | null;
   firstName: string | null;
+  middleName?: string | null;
   lastName: string | null;
   fullName: string | null;
   registrationStatus: string;
