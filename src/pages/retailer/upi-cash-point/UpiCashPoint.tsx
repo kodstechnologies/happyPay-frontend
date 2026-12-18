@@ -123,13 +123,15 @@ const UpiCashPoint: React.FC<UpiCashPointProps> = ({ onBack }) => {
     if (isServerEkycCompleted || (resolvedMerchantId && sessionStorage.getItem(`upiCashpoint_ekycCompleted_${resolvedMerchantId}`) === "true")) {
       return "SELLER_ONBOARDING";
     }
-    if (isOtpVerified) {
-      return "EKYC";
-    }
-    if (resolvedMerchantId) {
-      return "OTP";
-    }
-    return "REGISTER";
+    // TEMP: skip REGISTER + OTP steps for testing — go straight to eKYC
+    // if (isOtpVerified) {
+    //   return "EKYC";
+    // }
+    // if (resolvedMerchantId) {
+    //   return "OTP";
+    // }
+    // return "REGISTER";
+    return "EKYC";
   };
 
   const [screen, setScreen] = useState<Screen>(getInitialScreen);
@@ -201,11 +203,13 @@ const UpiCashPoint: React.FC<UpiCashPointProps> = ({ onBack }) => {
         ? "PAYMENT"
         : isEkycCompleted
           ? "SELLER_ONBOARDING"
-          : isOtpVerified
-            ? "EKYC"
-            : merchantId
-              ? "OTP"
-              : "REGISTER"
+          // TEMP: skip REGISTER + OTP steps for testing
+          // : isOtpVerified
+          //   ? "EKYC"
+          //   : merchantId
+          //     ? "OTP"
+          //     : "REGISTER"
+          : "EKYC"
     );
   };
 
@@ -367,11 +371,12 @@ const UpiCashPoint: React.FC<UpiCashPointProps> = ({ onBack }) => {
       return;
     }
 
-    if (!isOtpVerified) {
-      showToast("error", "Please verify the registration OTP first.");
-      setScreen("OTP");
-      return;
-    }
+    // TEMP: OTP step skipped for testing — backend still enforces otpVerified
+    // if (!isOtpVerified) {
+    //   showToast("error", "Please verify the registration OTP first.");
+    //   setScreen("OTP");
+    //   return;
+    // }
 
     if (!pidData.trim()) {
       showToast("error", "Please capture fingerprint via scanner or paste the XML pidData.");
