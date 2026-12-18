@@ -47,6 +47,11 @@ type Screen =
 
 const MERCHANT_ID_KEY = "upiCashpoint_merchantId";
 
+// Standard PaySprint Bank eKYC WADH hash — same value used by DMT/AEPS flows.
+// The provider rejects PID XML captured without a wadh attribute
+// ("Invalid Wadh Element").
+const PAYSPRINT_EKYC_WADH = "E0jzJ/P8UopUHAieZn8CKqS4WPMi5ZSYXgfnlfkWjrc=";
+
 // ─── Step progress config ─────────────────────────────────────────────────────
 
 const ONBOARDING_STEPS: { key: Screen; label: string }[] = [
@@ -324,6 +329,7 @@ const UpiCashPoint: React.FC<UpiCashPointProps> = ({ onBack }) => {
           const captureResult = await rdService.captureFingerprint(activeDev.port, {
             capturePath: activeDev.capturePath || "/rd/capture",
             fType: "2",
+            wadh: PAYSPRINT_EKYC_WADH,
           });
 
           if (captureResult.success && captureResult.data) {
@@ -390,7 +396,27 @@ const UpiCashPoint: React.FC<UpiCashPointProps> = ({ onBack }) => {
       // ✅ Proceed to Step 3: SELLER ONBOARDING (after eKYC)
       setScreen("SELLER_ONBOARDING");
     } catch (err) {
-      showToast("error", err, "eKYC verification failed. Please try again.");
+      const msg = err instanceof Error ? err.message : String(err);
+      const lower = msg.toLowerCase();
+
+      // Provider PID tokens are single-use — a failed attempt still consumes
+      // the token, so the same pidData can never be retried. Force a fresh
+      // fingerprint scan and explain why.
+      setPidData("");
+
+      if (lower.includes("already used") || lower.includes("already been used")) {
+        showToast(
+          "error",
+          "This fingerprint data was already consumed by the provider. Please scan your finger again to generate a fresh PID XML."
+        );
+      } else if (lower.includes("wadh")) {
+        showToast(
+          "error",
+          "eKYC rejected: invalid Wadh in PID data. Please scan your finger again — the capture now includes the required Wadh option."
+        );
+      } else {
+        showToast("error", msg || "eKYC verification failed. Please try again.");
+      }
     } finally {
       setDoingEkyc(false);
     }
