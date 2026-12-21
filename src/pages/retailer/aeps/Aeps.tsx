@@ -1608,10 +1608,22 @@ const createReceipt = (
   const rawBalance =
     resultData.balance ??
     resultData.balanceamount ??
+    resultData.balanceAmount ??
     resultData.bankBalance ??
+    resultData.bank_balance ??
     resultData.accountBalance ??
+    resultData.accBalance ??
+    resultData.acc_balance ??
+    resultData.ledgerBalance ??
     resultData.availableBalance ??
-    resultData.availBalance;
+    resultData.available_balance ??
+    resultData.availBalance ??
+    resultData.avail_balance ??
+    resultData.avlBal ??
+    resultData.avl_balance ??
+    resultData.AVL_BAL ??
+    resultData.bal ??
+    resultData.balAmt;
   const numericBalance = Number(rawBalance);
 
   const transactionId =
@@ -4295,6 +4307,13 @@ const handleConfirmAmount = async () => {
                 Transaction Audit Information
               </h3>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="flex items-center justify-between border-b border-slate-200/80 pb-3">
+                  <span className="text-sm text-slate-500">Bank Name</span>
+                  <span className="text-sm font-semibold text-slate-800">
+                    {receiptData.bankName}
+                  </span>
+                </div>
+
                 <div className="flex items-center justify-between border-b border-slate-200/80 pb-3">
                   <span className="text-sm text-slate-500">Transaction ID</span>
                   <div className="flex items-center gap-1.5">
