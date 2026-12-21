@@ -1219,6 +1219,14 @@ const [cashbackInfo, setCashbackInfo] = useState<CashbackInfo | null>(null);
 const [copiedReceiptTxnId, setCopiedReceiptTxnId] = useState(false);
 
 /*
+ * Cash withdrawal raw API response (debug view)
+ */
+const [cashWithdrawResponse, setCashWithdrawResponse] =
+  useState<unknown>(null);
+const [showCashWithdrawResponse, setShowCashWithdrawResponse] =
+  useState(false);
+
+/*
  * ============================================================
  * COMMON HELPERS
  * ============================================================
@@ -1803,6 +1811,7 @@ const startBiometric = async (
         console.log("Cash withdrawal payload:", payload);
         const result = await cashWithdrawal(payload);
         console.log("Cash withdrawal result:", result);
+        setCashWithdrawResponse(result);
 
         const resultData = ((result as ApiDataPayload)?.data || {}) as Record<string, unknown>;
 
@@ -1825,6 +1834,7 @@ const startBiometric = async (
       } catch (error) {
         console.error("Cash withdrawal failed:", error);
         const failMsg = getErrorMessage(error, "Failed to complete cash withdrawal");
+        setCashWithdrawResponse({ error: failMsg });
         if (withdrawalAmount > 4000 && /reference key expired|otp session expired|invalid reference/i.test(failMsg)) {
           setOtp("");
           setOtpReferenceKey("");
@@ -3647,6 +3657,8 @@ const handleConfirmAmount = async () => {
             );
           })}
         </div>
+
+        {renderCashWithdrawResponse()}
       </div>
     );
   };
@@ -3654,6 +3666,43 @@ const handleConfirmAmount = async () => {
 
 
 
+
+  /*
+   * ============================================================
+   * CASH WITHDRAWAL API RESPONSE (debug)
+   * ============================================================
+   */
+
+  const renderCashWithdrawResponse = () => {
+    if (cashWithdrawResponse == null) {
+      return null;
+    }
+
+    return (
+      <div className="rounded-2xl border border-slate-200 bg-white shadow-sm print:hidden">
+        <button
+          type="button"
+          onClick={() => setShowCashWithdrawResponse((prev) => !prev)}
+          className="flex w-full items-center justify-between px-4 py-3 text-left"
+        >
+          <span className="text-sm font-bold text-slate-800">
+            Cash Withdrawal API Response
+          </span>
+          <ChevronDown
+            className={`h-4 w-4 text-slate-500 transition-transform ${
+              showCashWithdrawResponse ? "rotate-180" : ""
+            }`}
+          />
+        </button>
+
+        {showCashWithdrawResponse && (
+          <pre className="max-h-80 overflow-auto border-t border-slate-100 bg-slate-900 p-4 text-xs leading-relaxed text-emerald-300">
+            {JSON.stringify(cashWithdrawResponse, null, 2)}
+          </pre>
+        )}
+      </div>
+    );
+  };
 
   /*
    * ============================================================
@@ -4347,6 +4396,8 @@ const handleConfirmAmount = async () => {
             </div>
           </div>
         </div>
+
+        {renderCashWithdrawResponse()}
       </div>
     );
   };
