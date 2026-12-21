@@ -1632,9 +1632,20 @@ const createReceipt = (
     (resultData.message as string) ||
     "Transaction Successful";
 
+  // Prefer the bank name returned by the provider (e.g. result.name =
+  // "BANK OF MAHARASHTRA") over the locally selected bank master entry.
+  const providerBankName =
+    (resultData.name as string) ||
+    (resultData.bankName as string) ||
+    (resultData.bank as string) ||
+    "";
+
   return {
     receiptType: type,
-    bankName: selectedBank?.bankName || getSelectedBankName(),
+    bankName:
+      providerBankName ||
+      selectedBank?.bankName ||
+      getSelectedBankName(),
     amount,
     balance: isNaN(numericBalance) ? 0 : numericBalance,
     aadhaar: getCustomerAadhaarDisplay(),
