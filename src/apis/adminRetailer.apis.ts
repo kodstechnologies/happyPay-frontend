@@ -4,6 +4,7 @@ import type {
   RetailerListFilters,
   AdminTransactionFilters,
   AdminTransactionListResponse,
+  AepsTfaLogListResponse,
   SubRetailerFilters,
   SubRetailerListResponse,
 } from "../types/admin/retailer";
@@ -210,6 +211,27 @@ export function getAepsCashWithdrawals(
     queryString ? `?${queryString}` : ""
   }`;
   return api.get<Envelope<AdminTransactionListResponse>>(endpoint).then(unwrap);
+}
+
+/**
+ * GET /api/admin/aeps/tfa-logs
+ * Paginated AEPS TFA (2FA) verification logs across all retailers,
+ * including raw provider request payload and response.
+ */
+export function getAepsTfaLogs(
+  filters: Omit<AdminTransactionFilters, "service" | "type"> = {}
+) {
+  const params = new URLSearchParams();
+  Object.entries(filters).forEach(([key, value]) => {
+    if (value !== undefined && value !== "" && value !== "ALL") {
+      params.set(key, String(value));
+    }
+  });
+  const queryString = params.toString();
+  const endpoint = `/api/admin/aeps/tfa-logs${
+    queryString ? `?${queryString}` : ""
+  }`;
+  return api.get<Envelope<AepsTfaLogListResponse>>(endpoint).then(unwrap);
 }
 
 /**

@@ -162,6 +162,41 @@ export interface AdminTransactionListResponse {
 }
 
 // ---------------------------------------------------------------------------
+// Admin: AEPS TFA (2FA) verification log types
+// ---------------------------------------------------------------------------
+
+export interface AepsTfaLog {
+  _id: string;
+  user?: {
+    _id?: string;
+    fullName?: string;
+    mobile?: string;
+    email?: string;
+  } | null;
+  mobile?: string;
+  fullName?: string;
+  outletId?: string;
+  actcode?: string;
+  aadhaar?: string;
+  status: "success" | "failed";
+  message?: string;
+  requestPayload?: unknown;
+  providerResponse?: unknown;
+  deviceName?: string;
+  deviceMaker?: string;
+  rdsId?: string;
+  dpId?: string;
+  srno?: string;
+  ci?: string;
+  createdAt: string;
+}
+
+export interface AepsTfaLogListResponse {
+  transactions: AepsTfaLog[];
+  pagination: PaginationMeta;
+}
+
+// ---------------------------------------------------------------------------
 // Admin: distributor sub-retailer types
 // ---------------------------------------------------------------------------
 

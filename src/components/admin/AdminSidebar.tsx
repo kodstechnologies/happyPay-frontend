@@ -1,4 +1,4 @@
-import { Activity, AlertTriangle, Banknote, Building2, Headphones, LayoutDashboard, LogOut, Store, X, Bell, FileText, Image, IndianRupee, Database, Landmark, Wallet, Network } from "lucide-react";
+import { Activity, AlertTriangle, Banknote, Building2, Headphones, LayoutDashboard, LogOut, Store, X, Bell, FileText, Fingerprint, Image, IndianRupee, Database, Landmark, Wallet, Network } from "lucide-react";
 import { NavLink } from "react-router-dom";
 import { useAdminAuth } from "../../context/AdminAuthContext";
 
@@ -11,7 +11,7 @@ const groups = [
   { label: "Configuration", items: [
     // { label: "Commissions", icon: CircleDollarSign, to: "/admin/commissions" },
      { label: "Banners", icon: Image, to: "/admin/banners" }, { label: "Plan Management", icon: FileText, to: "/admin/plan-management" }, { label: "Master Data", icon: Database, to: "/admin/master-data" }, { label: "Bank Master", icon: Landmark, to: "/admin/bank-master" }] },
-  { label: "System", items: [ { label: "Support", icon: Headphones, to: "/admin/support" }, { label: "API Error Logs", icon: AlertTriangle, to: "/admin/api-logs" }, { label: "AEPS Withdrawals", icon: Banknote, to: "/admin/aeps-withdrawals" }] },
+  { label: "System", items: [ { label: "Support", icon: Headphones, to: "/admin/support" }, { label: "API Error Logs", icon: AlertTriangle, to: "/admin/api-logs" }, { label: "TFA Logs", icon: Fingerprint, to: "/admin/aeps-tfa-logs" }, { label: "AEPS Withdrawals", icon: Banknote, to: "/admin/aeps-withdrawals" }] },
 ];
 
 export default function AdminSidebar({ collapsed, mobileOpen, onToggle, onCloseMobile, onLogout }: Props) {

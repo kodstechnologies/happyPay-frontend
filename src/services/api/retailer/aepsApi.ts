@@ -57,6 +57,7 @@ export interface TfaPayload extends Omit<BiometricPayload, "referenceKey"> {
   actcode: string;
   aadhaar: string;
   ts: string;
+  deviceName?: string;
 }
 
 

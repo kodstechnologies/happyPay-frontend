@@ -1442,6 +1442,7 @@ const handleVerifyTfa = async (): Promise<void> => {
       // ts: pidData.ts || new Date().toISOString(),
       ...pidData,
       ts: pidData.ts || new Date().toISOString(),
+      deviceName: withdrawalDeviceName || "",
     };
 
     const result: Envelope<VerifyTfaResult> = await verifyTfa(payload);

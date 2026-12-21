@@ -49,6 +49,7 @@ import AdminRetailerDetails from "../pages/admin/retailers/AdminRetailerDetails"
 import AdminAuditLogs from "../pages/admin/audit/AdminAuditLogs";
 import AdminApiLogs from "../pages/admin/api-logs/AdminApiLogs";
 import AdminAepsWithdrawals from "../pages/admin/aeps-withdrawals/AdminAepsWithdrawals";
+import AdminAepsTfaLogs from "../pages/admin/aeps-tfa-logs/AdminAepsTfaLogs";
 import AdminTransactions from "../pages/admin/transactions/AdminTransactions";
 import AdminCustomers from "../pages/admin/customers/AdminCustomers";
 import AdminCommissions from "../pages/admin/commissions/AdminCommissions";
@@ -121,6 +122,7 @@ const Router: RouteObject[] = [
           { path: "audit-logs", element: <AdminAuditLogs /> },
           { path: "api-logs", element: <AdminApiLogs /> },
           { path: "aeps-withdrawals", element: <AdminAepsWithdrawals /> },
+          { path: "aeps-tfa-logs", element: <AdminAepsTfaLogs /> },
           { path: "notifications", element: <AdminNotifications /> },
           { path: "send-notification", element: <SendNotification /> },
           { path: "plan-management", element: <AdminPlanManagement /> },
