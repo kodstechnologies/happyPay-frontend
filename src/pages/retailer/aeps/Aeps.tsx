@@ -118,6 +118,8 @@ interface ReceiptData {
   authMode: string;
   status: string;
   message?: string;
+  accountHolderName?: string;
+  accountNumber?: string;
   transactions: Transaction[];
 }
 
@@ -1606,7 +1608,9 @@ const createReceipt = (
     resultData.balance ??
     resultData.balanceamount ??
     resultData.bankBalance ??
-    resultData.accountBalance;
+    resultData.accountBalance ??
+    resultData.availableBalance ??
+    resultData.availBalance;
   const numericBalance = Number(rawBalance);
 
   const transactionId =
@@ -1640,6 +1644,23 @@ const createReceipt = (
     (resultData.bank as string) ||
     "";
 
+  const accountHolderName =
+    (resultData.accountHolderName as string) ||
+    (resultData.acc_name as string) ||
+    (resultData.accName as string) ||
+    (resultData.customerName as string) ||
+    (resultData.custName as string) ||
+    (resultData.holderName as string) ||
+    "";
+
+  const accountNumber =
+    (resultData.accountNumber as string) ||
+    (resultData.account_no as string) ||
+    (resultData.accountnumber as string) ||
+    (resultData.acc_no as string) ||
+    (resultData.accNo as string) ||
+    "";
+
   return {
     receiptType: type,
     bankName:
@@ -1656,6 +1677,8 @@ const createReceipt = (
     authMode: "Biometric / AEPS Verified",
     status,
     message,
+    accountHolderName,
+    accountNumber,
     transactions: [],
   };
 };
@@ -4304,6 +4327,24 @@ const handleConfirmAmount = async () => {
                     {receiptData.rrn}
                   </span>
                 </div>
+
+                {receiptData.accountHolderName && (
+                  <div className="flex items-center justify-between border-b border-slate-200/80 pb-3">
+                    <span className="text-sm text-slate-500">Account Holder</span>
+                    <span className="text-sm font-semibold text-slate-800">
+                      {receiptData.accountHolderName}
+                    </span>
+                  </div>
+                )}
+
+                {receiptData.accountNumber && (
+                  <div className="flex items-center justify-between border-b border-slate-200/80 pb-3">
+                    <span className="text-sm text-slate-500">Account Number</span>
+                    <span className="font-mono text-sm font-bold text-slate-800">
+                      {receiptData.accountNumber}
+                    </span>
+                  </div>
+                )}
 
                 <div className="flex items-center justify-between border-b border-slate-200/80 pb-3">
                   <span className="text-sm text-slate-500">Date & Time</span>
