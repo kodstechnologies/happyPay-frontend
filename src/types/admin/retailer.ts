@@ -126,6 +126,10 @@ export interface AdminTransaction {
       email?: string;
     };
   };
+  providerTxnId?: string | null;
+  providerStatus?: string | null;
+  providerInitResponse?: unknown;
+  failureReason?: string | null;
   createdAt: string;
 }
 

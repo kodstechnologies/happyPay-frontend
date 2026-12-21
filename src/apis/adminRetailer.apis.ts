@@ -192,6 +192,27 @@ export function getAllAdminTransactions(
 }
 
 /**
+ * GET /api/admin/aeps/cash-withdrawals
+ * Paginated AEPS cash withdrawal transactions across all retailers,
+ * including the raw provider response.
+ */
+export function getAepsCashWithdrawals(
+  filters: Omit<AdminTransactionFilters, "service" | "type"> = {}
+) {
+  const params = new URLSearchParams();
+  Object.entries(filters).forEach(([key, value]) => {
+    if (value !== undefined && value !== "" && value !== "ALL") {
+      params.set(key, String(value));
+    }
+  });
+  const queryString = params.toString();
+  const endpoint = `/api/admin/aeps/cash-withdrawals${
+    queryString ? `?${queryString}` : ""
+  }`;
+  return api.get<Envelope<AdminTransactionListResponse>>(endpoint).then(unwrap);
+}
+
+/**
  * PATCH /api/v1/auth/admin/retailers/:retailerId/convert-distributor
  * Converts a retailer to a distributor by adding the distributor role.
  */
