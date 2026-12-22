@@ -13,6 +13,7 @@ import {
   ZoomOut,
   RotateCw,
   Search,
+  Calendar,
   Store,
   User,
   CreditCard,
@@ -44,6 +45,11 @@ import {
 } from "../../../apis/adminRetailer.apis";
 import { debitRetailerToAdminWallet } from "../../../services/api/admin/adminWalletApi";
 import EditRetailerProfileModal from "./EditRetailerProfileModal";
+import {
+  buildRetailerTaxInvoice,
+  renderRetailerTaxInvoiceHtml,
+  type RetailerTaxInvoice,
+} from "../../../utils/retailerTaxInvoice";
 import type {
   AdminRetailer,
   AdminTransaction,
@@ -151,6 +157,11 @@ export default function AdminRetailerDetails() {
   const [txPagination, setTxPagination] = useState<PaginationMeta | null>(null);
   const [txPage, setTxPage] = useState(1);
   const [txLoading, setTxLoading] = useState(false);
+  const [txStartDate, setTxStartDate] = useState("");
+  const [txEndDate, setTxEndDate] = useState("");
+  const [invoiceGenerating, setInvoiceGenerating] = useState(false);
+  const [invoicePreview, setInvoicePreview] = useState<RetailerTaxInvoice | null>(null);
+  const invoiceFrameRef = useRef<HTMLIFrameElement>(null);
 
   // Retailers tab state (distributor sub-retailers - real data only)
   const [subRetailerSearch, setSubRetailerSearch] = useState("");
@@ -369,6 +380,8 @@ export default function AdminRetailerDetails() {
         service: serviceMap[txFilter],
         page: txPage,
         limit: 10,
+        startDate: txStartDate || undefined,
+        endDate: txEndDate || undefined,
       })
         .then((res) => {
           if (isMounted && res) {
@@ -392,7 +405,7 @@ export default function AdminRetailerDetails() {
       isMounted = false;
       window.clearTimeout(timer);
     };
-  }, [activeTab, id, txFilter, txPage]);
+  }, [activeTab, id, txFilter, txPage, txStartDate, txEndDate]);
 
   // Fetch Live Sub-Retailers for Distributor
   useEffect(() => {
@@ -885,6 +898,70 @@ export default function AdminRetailerDetails() {
     success: "bg-emerald-100 text-emerald-700",
     failed: "bg-rose-100 text-rose-700",
     pending: "bg-amber-100 text-amber-700",
+  };
+
+  const txServiceMap: Record<TxFilter, TransactionService | undefined> = {
+    All: undefined,
+    AEPS: "AEPS",
+    DMT: "DMT",
+    CMS: "CMS",
+    "UPI Cashpoint": "UPI",
+    "Aadhar pay": "AEPS",
+    BBPS: "BBPS",
+    Others: undefined,
+  };
+
+  const handleGenerateInvoice = async () => {
+    if (!id || !liveRetailer) return;
+    if (!txStartDate || !txEndDate) {
+      showToast("error", "Please select a start date and end date to generate the invoice.");
+      return;
+    }
+    if (txStartDate > txEndDate) {
+      showToast("error", "Start date cannot be after end date.");
+      return;
+    }
+
+    setInvoiceGenerating(true);
+    try {
+      const transactions: AdminTransaction[] = [];
+      let page = 1;
+      let totalPages = 1;
+
+      do {
+        const res = await getAdminRetailerTransactions(id, {
+          service: txServiceMap[txFilter],
+          status: "success",
+          startDate: txStartDate,
+          endDate: txEndDate,
+          page,
+          limit: 100,
+        });
+        transactions.push(...(res?.transactions || []));
+        totalPages = res?.pagination?.totalPages || 1;
+        page += 1;
+      } while (page <= totalPages);
+
+      const invoice = buildRetailerTaxInvoice({
+        retailer: liveRetailer,
+        transactions,
+        startDate: txStartDate,
+        endDate: txEndDate,
+        isDistributor,
+      });
+
+      if (!invoice.lines.length) {
+        showToast("error", "No successful commission transactions found for the selected date range.");
+        return;
+      }
+
+      setInvoicePreview(invoice);
+      showToast("success", "Invoice generated successfully.");
+    } catch (err) {
+      showToast("error", err, "Failed to generate invoice.");
+    } finally {
+      setInvoiceGenerating(false);
+    }
   };
 
   const kycBadge: Record<string, { bg: string; text: string }> = {
@@ -1589,6 +1666,65 @@ export default function AdminRetailerDetails() {
               ))}
             </div>
 
+            <div className="flex flex-col gap-3 rounded-xl border border-slate-100 bg-slate-50/70 p-3 sm:flex-row sm:items-end sm:justify-between">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+                <label className="flex flex-col gap-1">
+                  <span className="text-[11px] font-bold uppercase tracking-wide text-slate-500">From date</span>
+                  <div className="relative">
+                    <Calendar className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                    <input
+                      type="date"
+                      value={txStartDate}
+                      max={txEndDate || undefined}
+                      onChange={(e) => {
+                        setTxStartDate(e.target.value);
+                        setTxPage(1);
+                      }}
+                      className="h-9 rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-xs text-slate-700 outline-none transition focus:border-[#315bd1]"
+                    />
+                  </div>
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="text-[11px] font-bold uppercase tracking-wide text-slate-500">To date</span>
+                  <div className="relative">
+                    <Calendar className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                    <input
+                      type="date"
+                      value={txEndDate}
+                      min={txStartDate || undefined}
+                      onChange={(e) => {
+                        setTxEndDate(e.target.value);
+                        setTxPage(1);
+                      }}
+                      className="h-9 rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-xs text-slate-700 outline-none transition focus:border-[#315bd1]"
+                    />
+                  </div>
+                </label>
+                {(txStartDate || txEndDate) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTxStartDate("");
+                      setTxEndDate("");
+                      setTxPage(1);
+                    }}
+                    className="h-9 rounded-xl bg-white px-3 text-xs font-bold text-slate-600 border border-slate-200 hover:bg-slate-100"
+                  >
+                    Clear dates
+                  </button>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={handleGenerateInvoice}
+                disabled={invoiceGenerating}
+                className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[#315bd1] px-4 text-xs font-bold text-white shadow-sm hover:bg-[#2848a8] disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {invoiceGenerating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileText className="h-3.5 w-3.5" />}
+                Generate Invoice
+              </button>
+            </div>
+
             {/* Transactions Content */}
             {txLoading ? (
               <div className="space-y-3 p-5">
@@ -1678,7 +1814,9 @@ export default function AdminRetailerDetails() {
               </div>
             ) : (
               <div className="p-12 text-center text-slate-400 text-xs font-medium rounded-xl border border-dashed border-slate-200 bg-slate-50/50">
-                {txFilter === "All"
+                {txStartDate || txEndDate
+                  ? "No transactions found for the selected date range"
+                  : txFilter === "All"
                   ? "No transactions recorded yet for this retailer"
                   : `No ${txFilter} transactions found for this retailer`}
               </div>
@@ -2662,6 +2800,48 @@ export default function AdminRetailerDetails() {
                 Debit Now
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {invoicePreview && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="absolute inset-0 bg-slate-900/40 backdrop-blur-[2px]"
+            onClick={() => setInvoicePreview(null)}
+          />
+          <div className="relative flex h-[90vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
+              <div>
+                <h3 className="text-sm font-bold text-slate-800">Tax Invoice</h3>
+                <p className="text-[11px] text-slate-500">
+                  {invoicePreview.invoicePeriod} · {invoicePreview.invoiceNo}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => invoiceFrameRef.current?.contentWindow?.print()}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#315bd1] px-4 text-xs font-bold text-white hover:bg-[#2848a8]"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Print / Download
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setInvoicePreview(null)}
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+            <iframe
+              ref={invoiceFrameRef}
+              title="Retailer tax invoice"
+              srcDoc={renderRetailerTaxInvoiceHtml(invoicePreview)}
+              className="h-full w-full bg-white"
+            />
           </div>
         </div>
       )}

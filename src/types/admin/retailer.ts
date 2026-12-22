@@ -13,6 +13,9 @@ export interface AdminRetailer {
   educationalQualification?: string;
   dateOfBirth?: string;
   panNumber?: string;
+  gstNumber?: string;
+  retailerId?: string;
+  outletId?: string;
   aadhaarNumber?: string;
   aadhaarVerified?: boolean;
   isEmailVerified?: boolean;
@@ -41,7 +44,7 @@ export interface AdminRetailer {
     completeAddress?: string;
     category?: { _id?: string; name?: string } | string;
     propertyType?: { _id?: string; name?: string } | string;
-    address?: { addressLine?: string; city?: string; state?: string; pincode?: string };
+    address?: { addressLine?: string; city?: string; state?: string; stateCode?: string; pincode?: string };
     location?: { latitude?: number; longitude?: number };
   };
   kycStatus?: "pending" | "under_review" | "approved" | "rejected";
@@ -105,6 +108,16 @@ export interface AdminTransaction {
   status: "pending" | "success" | "failed" | "reversed";
   description?: string;
   commissionEarned: number;
+  commissionBreakdown?: {
+    retailerCommission?: number;
+    retailerTds?: number;
+    retailerGst?: number;
+    retailerNetCommission?: number;
+    distributorCommission?: number;
+    distributorTds?: number;
+    distributorGst?: number;
+    distributorNetCommission?: number;
+  };
   balanceBefore?: number;
   balanceAfter?: number;
   payee?: {
