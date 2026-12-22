@@ -1220,6 +1220,13 @@ const [showCashbackModal, setShowCashbackModal] = useState(false);
 const [cashbackInfo, setCashbackInfo] = useState<CashbackInfo | null>(null);
 const [copiedReceiptTxnId, setCopiedReceiptTxnId] = useState(false);
 
+// Auto-dismiss cashback popup 2s after it appears
+useEffect(() => {
+  if (!showCashbackModal) return;
+  const timer = setTimeout(() => setShowCashbackModal(false), 2000);
+  return () => clearTimeout(timer);
+}, [showCashbackModal]);
+
 /*
  * ============================================================
  * COMMON HELPERS
@@ -1622,6 +1629,9 @@ const createReceipt = (
     resultData.avlBal ??
     resultData.avl_balance ??
     resultData.AVL_BAL ??
+    resultData.avlamnt ??
+    resultData.avlAmount ??
+    resultData.AVLAMNT ??
     resultData.bal ??
     resultData.balAmt;
   const numericBalance = Number(rawBalance);
@@ -1651,11 +1661,17 @@ const createReceipt = (
 
   // Prefer the bank name returned by the provider (e.g. result.name =
   // "BANK OF MAHARASHTRA") over the locally selected bank master entry.
-  const providerBankName =
+  // Some providers return the bank IIN (e.g. "607400") in `name` — in that
+  // case fall back to the selected bank's real name.
+  const rawProviderBankName =
     (resultData.name as string) ||
     (resultData.bankName as string) ||
     (resultData.bank as string) ||
     "";
+  const providerBankName =
+    rawProviderBankName && !/^\d{4,}$/.test(rawProviderBankName.trim())
+      ? rawProviderBankName
+      : "";
 
   const accountHolderName =
     (resultData.accountHolderName as string) ||
