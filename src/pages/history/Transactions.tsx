@@ -877,17 +877,65 @@ export default function Transactions() {
                   <div className="space-y-1.5">
                     {selectedTxn.commissionBreakdown.retailerCommission !== undefined && (
                       <div className="flex justify-between text-xs">
-                        <span className="text-slate-500">Retailer Commission</span>
+                        <span className="text-slate-500">Retailer Commission (gross)</span>
                         <span className="font-semibold text-emerald-600">
                           +₹{formatAmount(selectedTxn.commissionBreakdown.retailerCommission)}
                         </span>
                       </div>
                     )}
+                    {Number(selectedTxn.commissionBreakdown.retailerTds || 0) > 0 && (
+                      <div className="flex justify-between text-xs">
+                        <span className="text-slate-500">TDS @ 0.5%</span>
+                        <span className="font-semibold text-rose-600">
+                          -₹{formatAmount(selectedTxn.commissionBreakdown.retailerTds || 0)}
+                        </span>
+                      </div>
+                    )}
+                    {Number(selectedTxn.commissionBreakdown.retailerGst || 0) > 0 && (
+                      <div className="flex justify-between text-xs">
+                        <span className="text-slate-500">GST @ 18%</span>
+                        <span className="font-semibold text-rose-600">
+                          -₹{formatAmount(selectedTxn.commissionBreakdown.retailerGst || 0)}
+                        </span>
+                      </div>
+                    )}
+                    {Number(selectedTxn.commissionBreakdown.retailerNetCommission || 0) > 0 && (
+                      <div className="flex justify-between text-xs">
+                        <span className="text-slate-500 font-semibold">Net Retailer Commission</span>
+                        <span className="font-bold text-emerald-700">
+                          +₹{formatAmount(selectedTxn.commissionBreakdown.retailerNetCommission || 0)}
+                        </span>
+                      </div>
+                    )}
                     {selectedTxn.commissionBreakdown.distributorCommission !== undefined && selectedTxn.commissionBreakdown.distributorCommission > 0 && (
                       <div className="flex justify-between text-xs">
-                        <span className="text-slate-500">Distributor Commission</span>
+                        <span className="text-slate-500">Distributor Commission (gross)</span>
                         <span className="font-semibold text-blue-600">
                           +₹{formatAmount(selectedTxn.commissionBreakdown.distributorCommission)}
+                        </span>
+                      </div>
+                    )}
+                    {Number(selectedTxn.commissionBreakdown.distributorTds || 0) > 0 && (
+                      <div className="flex justify-between text-xs">
+                        <span className="text-slate-500">Distributor TDS @ 0.5%</span>
+                        <span className="font-semibold text-rose-600">
+                          -₹{formatAmount(selectedTxn.commissionBreakdown.distributorTds || 0)}
+                        </span>
+                      </div>
+                    )}
+                    {Number(selectedTxn.commissionBreakdown.distributorGst || 0) > 0 && (
+                      <div className="flex justify-between text-xs">
+                        <span className="text-slate-500">Distributor GST @ 18%</span>
+                        <span className="font-semibold text-rose-600">
+                          -₹{formatAmount(selectedTxn.commissionBreakdown.distributorGst || 0)}
+                        </span>
+                      </div>
+                    )}
+                    {Number(selectedTxn.commissionBreakdown.distributorNetCommission || 0) > 0 && (
+                      <div className="flex justify-between text-xs">
+                        <span className="text-slate-500 font-semibold">Net Distributor Commission</span>
+                        <span className="font-bold text-blue-700">
+                          +₹{formatAmount(selectedTxn.commissionBreakdown.distributorNetCommission || 0)}
                         </span>
                       </div>
                     )}

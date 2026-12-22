@@ -28,13 +28,16 @@ import {
 import {
   getDownlineRetailerDetailsApi,
   getDownlineRetailerTransactionsApi,
+  getDownlineRetailerCommissionsApi,
   type RetailerFullProfile,
   type DownlineTransaction,
+  type DistributorCommissionEntry,
+  type DistributorCommissionTotals,
   type PaginationMeta,
 } from "../../services/api/retailer/retailerAuthApi";
 import Pagination from "../../components/common/Pagination";
 
-type TabType = "profile" | "transactions";
+type TabType = "profile" | "transactions" | "commissions";
 
 interface DocumentPreview {
   label: string;
@@ -62,6 +65,14 @@ export default function DistributorRetailerDetails() {
   const [serviceFilter, setServiceFilter] = useState("All");
   const [statusFilter, setStatusFilter] = useState("All");
   const [txSearch, setTxSearch] = useState("");
+
+  // Commission State
+  const [commissions, setCommissions] = useState<DistributorCommissionEntry[]>([]);
+  const [commTotals, setCommTotals] = useState<DistributorCommissionTotals | null>(null);
+  const [commLoading, setCommLoading] = useState(false);
+  const [commError, setCommError] = useState("");
+  const [commPage, setCommPage] = useState(1);
+  const [commPagination, setCommPagination] = useState<PaginationMeta | null>(null);
 
   // Document Modal Preview
   const [previewDoc, setPreviewDoc] = useState<DocumentPreview | null>(null);
@@ -121,6 +132,37 @@ export default function DistributorRetailerDetails() {
     }
   }, [id, txPage, serviceFilter, statusFilter, txSearch]);
 
+  // Fetch Distributor Commissions earned from this retailer
+  const fetchCommissions = useCallback(async () => {
+    if (!id) return;
+    setCommLoading(true);
+    setCommError("");
+    try {
+      const res = await getDownlineRetailerCommissionsApi(id, {
+        page: commPage,
+        limit: 10,
+      });
+
+      if (res?.data) {
+        setCommissions(res.data.transactions || []);
+        setCommTotals(res.data.totalCommission || null);
+        if (res.meta) {
+          setCommPagination(res.meta);
+        }
+      } else {
+        setCommissions([]);
+        setCommTotals(null);
+        setCommPagination(null);
+      }
+    } catch (err) {
+      console.error("Failed to fetch commissions:", err);
+      showToast("error", err, "Failed to load commissions");
+      setCommError("Failed to load commissions");
+    } finally {
+      setCommLoading(false);
+    }
+  }, [id, commPage]);
+
   // Load profile on mount
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -138,6 +180,16 @@ export default function DistributorRetailerDetails() {
       return () => clearTimeout(timer);
     }
   }, [activeTab, fetchTransactions]);
+
+  // Load commissions when tab is commissions or page changes
+  useEffect(() => {
+    if (activeTab === "commissions") {
+      const timer = setTimeout(() => {
+        fetchCommissions();
+      }, 0);
+      return () => clearTimeout(timer);
+    }
+  }, [activeTab, fetchCommissions]);
 
   // Extract all uploaded documents
   const documents = useMemo<DocumentPreview[]>(() => {
@@ -366,6 +418,21 @@ export default function DistributorRetailerDetails() {
             {txPagination?.total !== undefined && txPagination.total > 0 && (
               <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">
                 {txPagination.total}
+              </span>
+            )}
+          </button>
+          <button
+            onClick={() => setActiveTab("commissions")}
+            className={`flex items-center gap-2 border-b-2 px-5 py-3 text-sm font-bold transition ${activeTab === "commissions"
+              ? "border-[#7c3aed] text-[#7c3aed]"
+              : "border-transparent text-slate-500 hover:text-slate-800"
+              }`}
+          >
+            <CreditCard className="h-4 w-4" />
+            Commission Earned
+            {commPagination?.total !== undefined && commPagination.total > 0 && (
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">
+                {commPagination.total}
               </span>
             )}
           </button>
@@ -736,6 +803,148 @@ export default function DistributorRetailerDetails() {
                       totalItems={txPagination.total}
                       pageSize={txPagination.limit || 10}
                       onPageChange={(p) => setTxPage(p)}
+                    />
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: COMMISSION EARNED */}
+      {activeTab === "commissions" && (
+        <div className="space-y-6">
+          {/* TOTALS SUMMARY */}
+          {commTotals && (
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <p className="text-xs font-bold uppercase tracking-wide text-slate-400">Gross Commission</p>
+                <p className="mt-2 text-xl font-black text-slate-900">
+                  ₹{(commTotals.gross || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <p className="text-xs font-bold uppercase tracking-wide text-slate-400">TDS (0.5%)</p>
+                <p className="mt-2 text-xl font-black text-red-600">
+                  -₹{(commTotals.tds || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <p className="text-xs font-bold uppercase tracking-wide text-slate-400">GST (18%)</p>
+                <p className="mt-2 text-xl font-black text-red-600">
+                  -₹{(commTotals.gst || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 shadow-sm">
+                <p className="text-xs font-bold uppercase tracking-wide text-emerald-600">Net Earned</p>
+                <p className="mt-2 text-xl font-black text-emerald-700">
+                  ₹{(commTotals.net || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* COMMISSION LIST */}
+          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            {commLoading ? (
+              <div className="flex flex-col items-center justify-center p-12 text-center">
+                <Loader2 className="h-8 w-8 animate-spin text-[#7c3aed]" />
+                <p className="mt-3 text-sm font-semibold text-slate-500">Fetching commissions...</p>
+              </div>
+            ) : commError ? (
+              <div className="flex flex-col items-center justify-center p-12 text-center">
+                <AlertCircle className="h-10 w-10 text-red-500" />
+                <p className="mt-3 text-sm font-semibold text-red-600">{commError}</p>
+                <button
+                  onClick={() => fetchCommissions()}
+                  className="mt-4 inline-flex items-center gap-2 rounded-xl bg-slate-100 px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-200"
+                >
+                  <RefreshCw className="h-4 w-4" />
+                  Retry
+                </button>
+              </div>
+            ) : commissions.length === 0 ? (
+              <div className="flex flex-col items-center justify-center p-12 text-center">
+                <CheckCircle2 className="h-10 w-10 text-slate-300" />
+                <p className="mt-3 text-sm font-semibold text-slate-500">
+                  No commission earned from this retailer yet.
+                </p>
+              </div>
+            ) : (
+              <>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead className="border-b border-slate-100 bg-slate-50 text-xs font-bold uppercase tracking-wider text-slate-500">
+                      <tr>
+                        <th className="px-5 py-3.5">Txn ID</th>
+                        <th className="px-5 py-3.5">Service</th>
+                        <th className="px-5 py-3.5">Txn Amount</th>
+                        <th className="px-5 py-3.5">Gross Comm.</th>
+                        <th className="px-5 py-3.5">TDS</th>
+                        <th className="px-5 py-3.5">GST</th>
+                        <th className="px-5 py-3.5">Net Credited</th>
+                        <th className="px-5 py-3.5">Status</th>
+                        <th className="px-5 py-3.5">Date</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {commissions.map((c) => {
+                        const cb = c.commissionBreakdown || {};
+                        return (
+                          <tr key={c.id || c._id || c.transactionId} className="hover:bg-slate-50/70 transition">
+                            <td className="px-5 py-4 font-mono text-xs font-bold text-slate-700">
+                              {c.transactionId || "—"}
+                            </td>
+                            <td className="px-5 py-4 font-bold text-slate-800 uppercase">
+                              {c.service || "—"}
+                            </td>
+                            <td className="px-5 py-4 font-semibold text-slate-700">
+                              ₹{(c.amount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                            </td>
+                            <td className="px-5 py-4 font-semibold text-slate-700">
+                              ₹{(cb.distributorCommission || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                            </td>
+                            <td className="px-5 py-4 font-semibold text-red-600">
+                              -₹{(cb.distributorTds || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                            </td>
+                            <td className="px-5 py-4 font-semibold text-red-600">
+                              -₹{(cb.distributorGst || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                            </td>
+                            <td className="px-5 py-4 font-black text-emerald-600">
+                              ₹{(cb.distributorNetCommission || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                            </td>
+                            <td className="px-5 py-4">
+                              <span
+                                className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide ${getTxStatusBadge(
+                                  c.status
+                                )}`}
+                              >
+                                {c.status || "Unknown"}
+                              </span>
+                            </td>
+                            <td className="px-5 py-4 text-xs text-slate-500">
+                              <div className="flex items-center gap-1.5">
+                                <Clock className="h-3.5 w-3.5 text-slate-400" />
+                                <span>{formatDate(c.createdAt)}</span>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* PAGINATION */}
+                {commPagination && commPagination.totalPages > 1 && (
+                  <div className="border-t border-slate-100 p-4">
+                    <Pagination
+                      currentPage={commPage}
+                      totalPages={commPagination.totalPages}
+                      totalItems={commPagination.total}
+                      pageSize={commPagination.limit || 10}
+                      onPageChange={(p) => setCommPage(p)}
                     />
                   </div>
                 )}

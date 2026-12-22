@@ -18,6 +18,12 @@ export interface CommissionBreakdown {
   providerCharge?: number;
   totalChargesDeducted?: number;
   totalCommission?: number;
+  retailerTds?: number;
+  retailerGst?: number;
+  retailerNetCommission?: number;
+  distributorTds?: number;
+  distributorGst?: number;
+  distributorNetCommission?: number;
 }
 
 export interface TransactionItem {

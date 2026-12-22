@@ -927,4 +927,47 @@ export function getDownlineRetailerTransactionsApi(
   return api.get<ApiEnvelope<DownlineTransaction[], PaginationMeta>>(`/api/v1/auth/retailer/downline-retailers/${retailerId}/transactions`, { params: queryParams }).then(unwrap);
 }
 
+export interface DistributorCommissionEntry {
+  id: string;
+  _id?: string;
+  transactionId?: string;
+  service?: string;
+  amount?: number;
+  status?: string;
+  type?: string;
+  createdAt?: string;
+  commissionBreakdown?: {
+    distributorCommission?: number;
+    distributorTds?: number;
+    distributorGst?: number;
+    distributorNetCommission?: number;
+  };
+}
+
+export interface DistributorCommissionTotals {
+  gross: number;
+  tds: number;
+  gst: number;
+  net: number;
+}
+
+export interface DistributorCommissionsResponse {
+  transactions: DistributorCommissionEntry[];
+  totalCommission: DistributorCommissionTotals;
+}
+
+export function getDownlineRetailerCommissionsApi(
+  retailerId: string,
+  params?: {
+    page?: number;
+    limit?: number;
+  }
+) {
+  const queryParams: { page?: number; limit?: number } = {};
+  if (params?.page) queryParams.page = params.page;
+  if (params?.limit) queryParams.limit = params.limit;
+
+  return api.get<ApiEnvelope<DistributorCommissionsResponse, PaginationMeta>>(`/api/v1/auth/retailer/downline-retailers/${retailerId}/commissions`, { params: queryParams }).then(unwrap);
+}
+
 
