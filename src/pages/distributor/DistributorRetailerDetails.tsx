@@ -817,7 +817,7 @@ export default function DistributorRetailerDetails() {
         <div className="space-y-6">
           {/* TOTALS SUMMARY */}
           {commTotals && (
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+            <div className={`grid grid-cols-2 gap-4 ${commTotals.gst > 0 ? "sm:grid-cols-4" : "sm:grid-cols-3"}`}>
               <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <p className="text-xs font-bold uppercase tracking-wide text-slate-400">Gross Commission</p>
                 <p className="mt-2 text-xl font-black text-slate-900">
@@ -830,12 +830,14 @@ export default function DistributorRetailerDetails() {
                   -₹{(commTotals.tds || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                 </p>
               </div>
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                <p className="text-xs font-bold uppercase tracking-wide text-slate-400">GST (18%)</p>
-                <p className="mt-2 text-xl font-black text-red-600">
-                  -₹{(commTotals.gst || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
-                </p>
-              </div>
+              {commTotals.gst > 0 && (
+                <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                  <p className="text-xs font-bold uppercase tracking-wide text-slate-400">GST (18%)</p>
+                  <p className="mt-2 text-xl font-black text-red-600">
+                    -₹{(commTotals.gst || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                  </p>
+                </div>
+              )}
               <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 shadow-sm">
                 <p className="text-xs font-bold uppercase tracking-wide text-emerald-600">Net Earned</p>
                 <p className="mt-2 text-xl font-black text-emerald-700">
@@ -909,7 +911,9 @@ export default function DistributorRetailerDetails() {
                               -₹{(cb.distributorTds || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                             </td>
                             <td className="px-5 py-4 font-semibold text-red-600">
-                              -₹{(cb.distributorGst || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                              {(cb.distributorGst || 0) > 0
+                                ? `-₹${(cb.distributorGst || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`
+                                : "—"}
                             </td>
                             <td className="px-5 py-4 font-black text-emerald-600">
                               ₹{(cb.distributorNetCommission || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}

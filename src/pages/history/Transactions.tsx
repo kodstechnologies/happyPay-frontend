@@ -583,13 +583,30 @@ export default function Transactions() {
 
                       {/* Commission */}
                       <td className="px-5 py-4">
-                        {Number(tx.commissionEarned || 0) > 0 ? (
-                          <span className="inline-flex items-center rounded-lg bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700 border border-emerald-200">
-                            +₹{formatAmount(tx.commissionEarned!)}
-                          </span>
-                        ) : (
-                          <span className="text-slate-400 font-medium text-xs">—</span>
-                        )}
+                        {(() => {
+                          const cb = tx.commissionBreakdown;
+                          const gross = Number(cb?.retailerCommission ?? tx.commissionEarned ?? 0);
+                          const tds = Number(cb?.retailerTds || 0);
+                          const gst = Number(cb?.retailerGst || 0);
+                          const net = Number(cb?.retailerNetCommission || tx.commissionEarned || 0);
+                          if (gross <= 0 && net <= 0) {
+                            return <span className="text-slate-400 font-medium text-xs">—</span>;
+                          }
+                          return (
+                            <div className="space-y-0.5">
+                              <span className="inline-flex items-center rounded-lg bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700 border border-emerald-200">
+                                +₹{formatAmount(net)}
+                              </span>
+                              {(tds > 0 || gst > 0) && (
+                                <p className="text-[10px] leading-tight text-slate-400">
+                                  Gross ₹{formatAmount(gross)}
+                                  {tds > 0 && ` · TDS -₹${formatAmount(tds)}`}
+                                  {gst > 0 && ` · GST -₹${formatAmount(gst)}`}
+                                </p>
+                              )}
+                            </div>
+                          );
+                        })()}
                       </td>
 
                       {/* Status */}
