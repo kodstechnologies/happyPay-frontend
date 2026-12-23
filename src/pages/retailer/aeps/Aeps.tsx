@@ -67,6 +67,7 @@ import {
   type ShopProximity,
 } from "../../../utils/geolocation";
 import { getToken } from "../../../utils/auth";
+import { extractReturnedAccountBalance, formatAccountBalance } from "../../../utils/aepsBalance";
 import { useAuth } from "../../../context/AuthContext";
 
 type Step = 0 | 1 | 2;
@@ -111,7 +112,7 @@ interface ReceiptData {
   receiptType: ReceiptType;
   bankName: string;
   amount: number;
-  balance: number;
+  balance: number | null;
   aadhaar: string;
   mobile: string;
   transactionId: string;
@@ -1678,29 +1679,7 @@ const createReceipt = (
   resultData: Record<string, unknown>,
   fallbackStatus = "SUCCESS"
 ): ReceiptData => {
-  const rawBalance =
-    resultData.balance ??
-    resultData.balanceamount ??
-    resultData.balanceAmount ??
-    resultData.bankBalance ??
-    resultData.bank_balance ??
-    resultData.accountBalance ??
-    resultData.accBalance ??
-    resultData.acc_balance ??
-    resultData.ledgerBalance ??
-    resultData.availableBalance ??
-    resultData.available_balance ??
-    resultData.availBalance ??
-    resultData.avail_balance ??
-    resultData.avlBal ??
-    resultData.avl_balance ??
-    resultData.AVL_BAL ??
-    resultData.avlamnt ??
-    resultData.avlAmount ??
-    resultData.AVLAMNT ??
-    resultData.bal ??
-    resultData.balAmt;
-  const numericBalance = Number(rawBalance);
+  const returnedBalance = extractReturnedAccountBalance(resultData);
 
   const transactionId =
     (resultData.txnid as string) ||
@@ -1763,7 +1742,7 @@ const createReceipt = (
       selectedBank?.bankName ||
       getSelectedBankName(),
     amount,
-    balance: isNaN(numericBalance) ? 0 : numericBalance,
+    balance: returnedBalance,
     aadhaar: getCustomerAadhaarDisplay(),
     mobile: `+91 ${customerMobile}`,
     transactionId,
@@ -1982,12 +1961,7 @@ const startBiometric = async (
             return;
           }
 
-          const rawBalance =
-            resultData.balance ??
-            resultData.balanceamount ??
-            resultData.bankBalance;
-          const numericBalance = Number(rawBalance);
-          const verifiedBalance = isNaN(numericBalance) ? 0 : numericBalance;
+          const verifiedBalance = extractReturnedAccountBalance(resultData) ?? 0;
 
           setBalWithBalanceChecked(true);
           setFetchedBalance(verifiedBalance);
@@ -4276,13 +4250,10 @@ const handleConfirmAmount = async () => {
 
     const isDeposit = receiptData.receiptType === "cash-deposit";
 
-    const numericBal = receiptData.balance;
-    const formattedBal = isNaN(numericBal)
-      ? "0.00"
-      : numericBal.toLocaleString("en-IN", {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      });
+    const hasReturnedBalance = receiptData.balance !== null && Number.isFinite(receiptData.balance);
+    const formattedBal = hasReturnedBalance
+      ? formatAccountBalance(receiptData.balance as number)
+      : "";
 
     const formattedAmount = (receiptData.amount || 0).toLocaleString("en-IN", {
       minimumFractionDigits: 2,
@@ -4343,6 +4314,7 @@ const handleConfirmAmount = async () => {
                 </div>
               </div>
 
+              {(isWithdrawal || isDeposit || hasReturnedBalance) && (
               <div className="rounded-2xl bg-white/10 backdrop-blur-md p-5 border border-white/15 text-left md:text-right min-w-[220px]">
                 {isWithdrawal ? (
                   <>
@@ -4352,9 +4324,11 @@ const handleConfirmAmount = async () => {
                     <p className="mt-1 text-3xl sm:text-4xl font-black text-white">
                       ₹ {formattedAmount}
                     </p>
-                    <p className="mt-1 text-xs text-purple-200">
-                      Remaining Balance: <strong className="text-white">₹ {formattedBal}</strong>
-                    </p>
+                    {hasReturnedBalance && (
+                      <p className="mt-1 text-xs text-purple-200">
+                        Remaining Balance: <strong className="text-white">₹ {formattedBal}</strong>
+                      </p>
+                    )}
                   </>
                 ) : isDeposit ? (
                   <>
@@ -4364,11 +4338,13 @@ const handleConfirmAmount = async () => {
                     <p className="mt-1 text-3xl sm:text-4xl font-black text-white">
                       ₹ {formattedAmount}
                     </p>
-                    <p className="mt-1 text-xs text-purple-200">
-                      Updated Balance: <strong className="text-white">₹ {formattedBal}</strong>
-                    </p>
+                    {hasReturnedBalance && (
+                      <p className="mt-1 text-xs text-purple-200">
+                        Updated Balance: <strong className="text-white">₹ {formattedBal}</strong>
+                      </p>
+                    )}
                   </>
-                ) : (
+                ) : hasReturnedBalance ? (
                   <>
                     <p className="text-xs uppercase tracking-wider font-semibold text-purple-200">
                       Available Account Balance
@@ -4381,8 +4357,9 @@ const handleConfirmAmount = async () => {
                       Live CBS Balance Verified
                     </p>
                   </>
-                )}
+                ) : null}
               </div>
+              )}
             </div>
           </div>
 
@@ -4399,6 +4376,15 @@ const handleConfirmAmount = async () => {
                     {receiptData.bankName}
                   </span>
                 </div>
+
+                {hasReturnedBalance && (
+                  <div className="flex items-center justify-between border-b border-slate-200/80 pb-3">
+                    <span className="text-sm text-slate-500">Available Balance</span>
+                    <span className="text-sm font-semibold text-slate-800">
+                      ₹ {formattedBal}
+                    </span>
+                  </div>
+                )}
 
                 <div className="flex items-center justify-between border-b border-slate-200/80 pb-3">
                   <span className="text-sm text-slate-500">Transaction ID</span>

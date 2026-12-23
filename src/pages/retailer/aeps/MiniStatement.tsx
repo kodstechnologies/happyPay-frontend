@@ -3,6 +3,7 @@ import { useState } from "react";
 import { rdService } from "../../../utils/rdService";
 import { miniStatement, parsePidXml, type MiniStatementResult, type Envelope } from "../../../services/api/retailer/aepsApi";
 import { ensureConfirmedLocation } from "../../../utils/geolocation";
+import { extractReturnedAccountBalance, formatAccountBalance } from "../../../utils/aepsBalance";
 import { getToken } from "../../../utils/auth";
 import { useAuth } from "../../../context/AuthContext";
 import CashbackReceivedModal, { type CashbackInfo } from "./CashbackReceivedModal";
@@ -294,17 +295,11 @@ const MiniStatement = ({
     .filter((t) => t.txnType === "DR")
     .reduce((acc, t) => acc + (parseFloat(String(t.amount).replace(/[^0-9.]/g, "")) || 0), 0);
 
-  const rawBalance = statementData?.balance;
-  const numericBalance =
-    rawBalance !== undefined && rawBalance !== null
-      ? parseFloat(String(rawBalance))
-      : NaN;
-  const displayBalance = !isNaN(numericBalance)
-    ? numericBalance.toLocaleString("en-IN", {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      })
-    : "0.00";
+  const returnedBalance = extractReturnedAccountBalance(statementData);
+  const hasReturnedBalance = returnedBalance !== null;
+  const displayBalance = hasReturnedBalance
+    ? formatAccountBalance(returnedBalance)
+    : "";
 
   const maskedAadhaar = customerAadhaar
     ? `XXXX XXXX ${customerAadhaar.slice(-4)}`
@@ -369,24 +364,31 @@ const MiniStatement = ({
                 </div>
               </div>
 
-              {/* Balance Box */}
-              <div className="rounded-2xl bg-white/10 backdrop-blur-md p-4 sm:p-5 border border-white/15 text-left md:text-right min-w-[200px]">
-                <p className="text-xs uppercase tracking-wider font-semibold text-purple-200">
-                  Available Account Balance
-                </p>
-                <p className="mt-1 text-2xl sm:text-3xl font-black text-white">
-                  ₹ {displayBalance}
-                </p>
-                <p className="mt-0.5 text-[11px] text-purple-200 flex items-center md:justify-end gap-1">
-                  <ShieldCheck className="h-3 w-3 text-emerald-300 inline" />
-                  Live CBS Verified
-                </p>
-              </div>
+              {hasReturnedBalance && (
+                <div className="rounded-2xl bg-white/10 backdrop-blur-md p-4 sm:p-5 border border-white/15 text-left md:text-right min-w-[200px]">
+                  <p className="text-xs uppercase tracking-wider font-semibold text-purple-200">
+                    Available Account Balance
+                  </p>
+                  <p className="mt-1 text-2xl sm:text-3xl font-black text-white">
+                    ₹ {displayBalance}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-purple-200 flex items-center md:justify-end gap-1">
+                    <ShieldCheck className="h-3 w-3 text-emerald-300 inline" />
+                    Live CBS Verified
+                  </p>
+                </div>
+              )}
             </div>
           </div>
 
           {/* Meta Details Strip */}
           <div className="bg-slate-50 border-b border-slate-200 px-6 py-4 text-xs text-slate-600 flex flex-wrap items-center justify-between gap-3">
+            {hasReturnedBalance && (
+              <div className="flex items-center gap-2">
+                <span className="font-semibold text-slate-500">Available Balance:</span>
+                <span className="font-bold text-slate-900">₹ {displayBalance}</span>
+              </div>
+            )}
             <div className="flex items-center gap-2">
               <span className="font-semibold text-slate-500">Transaction ID:</span>
               <span className="font-mono font-bold text-slate-900">{displayTxnId}</span>
