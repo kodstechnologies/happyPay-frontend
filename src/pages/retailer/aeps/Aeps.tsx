@@ -1557,7 +1557,7 @@ const handleVerifyTfa = async (): Promise<void> => {
     if (latestProximity) {
       setShopProximity(latestProximity);
     }
-    if (tfaFailureMessage.toLowerCase().includes("from the shop") || tfaFailureMessage.toLowerCase().includes("location")) {
+    if (tfaFailureMessage.toLowerCase().includes("location")) {
       setLocationError(tfaFailureMessage);
     }
   } finally {
@@ -4603,9 +4603,9 @@ const handleConfirmAmount = async () => {
 
       <section
         className={`rounded-2xl border p-4 shadow-sm ${
-          locationError || (shopProximity && !shopProximity.withinServiceArea)
+          locationError
             ? "border-red-200 bg-red-50"
-            : shopProximity?.withinServiceArea
+            : shopProximity
               ? "border-emerald-200 bg-emerald-50"
               : "border-purple-100 bg-white"
         }`}
@@ -4614,7 +4614,7 @@ const handleConfirmAmount = async () => {
           <div className="flex items-start gap-3">
             <div
               className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
-                locationError || (shopProximity && !shopProximity.withinServiceArea)
+                locationError
                   ? "bg-red-100 text-red-600"
                   : "bg-white text-purple-600"
               }`}
@@ -4629,11 +4629,7 @@ const handleConfirmAmount = async () => {
                 <p className="mt-1 text-sm font-medium text-red-700">{locationError}</p>
               ) : shopProximity ? (
                 <>
-                  <p
-                    className={`mt-1 text-sm font-semibold ${
-                      shopProximity.withinServiceArea ? "text-emerald-700" : "text-red-700"
-                    }`}
-                  >
+                  <p className="mt-1 text-sm font-semibold text-emerald-700">
                     {shopProximity.message}
                   </p>
                   <p className="mt-1 text-xs text-slate-600">

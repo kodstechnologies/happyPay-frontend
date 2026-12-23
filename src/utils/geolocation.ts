@@ -33,7 +33,6 @@ const DEFAULT_TIMEOUT_MS = 8000;
 const FRESH_LOCATION_TIMEOUT_MS = 15000;
 const LOCATION_SETTLE_MS = 7000;
 const PRECISE_ACCURACY_METERS = 120;
-export const AEPS_SERVICE_RADIUS_KM = 5;
 
 let memoryCoords: Coordinates | null = null;
 let registeredShop: ShopCoordinates | null = null;
@@ -209,7 +208,6 @@ const buildProximity = (user: Coordinates, shop: ShopCoordinates | null): ShopPr
     shop.latitude,
     shop.longitude
   );
-  const withinServiceArea = distanceKm <= AEPS_SERVICE_RADIUS_KM;
   const distanceLabel = formatDistanceKm(distanceKm);
   const accuracyNote =
     accuracyMeters != null && accuracyMeters > 1000
@@ -220,11 +218,9 @@ const buildProximity = (user: Coordinates, shop: ShopCoordinates | null): ShopPr
     user,
     shop,
     distanceKm,
-    withinServiceArea,
+    withinServiceArea: true,
     accuracyMeters,
-    message: withinServiceArea
-      ? `You are ${distanceLabel} from the shop.${accuracyNote}`
-      : `You are ${distanceLabel} from the shop. Please move within ${AEPS_SERVICE_RADIUS_KM} km of the registered shop and try again.${accuracyNote}`,
+    message: `You are ${distanceLabel} from the shop.${accuracyNote}`,
   };
   lastProximity = proximity;
   return proximity;
@@ -356,8 +352,8 @@ export const initAepsLocation = async (): Promise<Coordinates | null> => {
 
 /**
  * 3. TRANSACTION GATEKEEPER:
- * Before ANY AePS API is called, capture the user's live lat/long and
- * compare it with the registered shop location.
+ * Before ANY AePS API is called, capture the user's live lat/long.
+ * Distance from the shop is informational only; the provider applies geo-fencing.
  */
 export const ensureConfirmedLocation = async (): Promise<Coordinates> => {
   if (typeof navigator === "undefined" || !navigator.geolocation) {
@@ -367,9 +363,6 @@ export const ensureConfirmedLocation = async (): Promise<Coordinates> => {
   }
 
   const proximity = await refreshShopProximity();
-  if (!proximity.withinServiceArea) {
-    throw new Error(proximity.message);
-  }
   return proximity.user;
 };
 
