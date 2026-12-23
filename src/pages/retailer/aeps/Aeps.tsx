@@ -29,6 +29,7 @@ import {
   Search,
   X,
   Loader2,
+  MapPin,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import OtpInput from "../../../components/common/OtpInput";
@@ -61,8 +62,9 @@ import { getRetailerAadhaarAndMobile, getBankMasterList, type BankMasterItem } f
 import { getWalletBalanceApi } from "../../../apis/wallet.apis";
 import {
   ensureConfirmedLocation,
-  initAepsLocation,
-  hasValidCoordinates,
+  getLastShopProximity,
+  refreshShopProximity,
+  type ShopProximity,
 } from "../../../utils/geolocation";
 import { getToken } from "../../../utils/auth";
 import { useAuth } from "../../../context/AuthContext";
@@ -375,6 +377,10 @@ const ProgressHeader = ({ step }: { step: Step }) => {
 const Aeps = () => {
   const navigate = useNavigate();
   const { user: authUser, isLoading: isAuthLoading, refreshUser } = useAuth();
+
+  const [shopProximity, setShopProximity] = useState<ShopProximity | null>(null);
+  const [isRefreshingLocation, setIsRefreshingLocation] = useState(true);
+  const [locationError, setLocationError] = useState("");
 
   // Onboarding States
   const [isOnboarding, setIsOnboarding] = useState(false);
@@ -707,12 +713,62 @@ if (isBioKycDone && !getEffectiveReferenceKey() && !hasSyncedRefKeyRef.current) 
   refreshUser,
 ]);
 
-// Re-verify and request location permission on first entering AePS if not yet cached
-useEffect(() => {
-  if (!hasValidCoordinates()) {
-    void initAepsLocation();
-  }
+const applyShopProximityResult = useCallback((proximity: ShopProximity) => {
+  setShopProximity(proximity);
+  setLocationError("");
 }, []);
+
+const applyShopProximityError = useCallback((error: unknown) => {
+  const message = getErrorMessage(
+    error,
+    "Unable to read your current location. Please allow location access and try again."
+  );
+  setLocationError(message);
+  setShopProximity(getLastShopProximity());
+  return message;
+}, []);
+
+const syncShopProximity = useCallback(async () => {
+  setIsRefreshingLocation(true);
+  setLocationError("");
+  try {
+    const proximity = await refreshShopProximity();
+    applyShopProximityResult(proximity);
+    return proximity;
+  } catch (error: unknown) {
+    applyShopProximityError(error);
+    throw error;
+  } finally {
+    setIsRefreshingLocation(false);
+  }
+}, [applyShopProximityError, applyShopProximityResult]);
+
+useEffect(() => {
+  let cancelled = false;
+
+  const loadInitialLocation = async () => {
+    try {
+      const proximity = await refreshShopProximity();
+      if (!cancelled) {
+        applyShopProximityResult(proximity);
+      }
+    } catch (error: unknown) {
+      if (!cancelled) {
+        applyShopProximityError(error);
+      }
+    } finally {
+      if (!cancelled) {
+        setIsRefreshingLocation(false);
+      }
+    }
+  };
+
+  void loadInitialLocation();
+
+  return () => {
+    cancelled = true;
+  };
+}, [applyShopProximityError, applyShopProximityResult]);
 
 // Real Biometric States
 const [availableDevices, setAvailableDevices] = useState<(import("../../../utils/rdService").ActiveDevice & {
@@ -1432,8 +1488,10 @@ const handleVerifyTfa = async (): Promise<void> => {
       return;
     }
 
-    // Obtain genuine geolocation coordinates (gatekeeper)
+    // Obtain live user geolocation coordinates (gatekeeper)
     const coords = await ensureConfirmedLocation();
+    setShopProximity(getLastShopProximity());
+    setLocationError("");
 
     // Parse the captured RD Service PID XML.
     const pidData = parsePidXml(capturedPidData);
@@ -1489,12 +1547,18 @@ const handleVerifyTfa = async (): Promise<void> => {
     );
 
     setRetailerAuthenticated(false);
-    setTfaError(
-      getErrorMessage(
-        error,
-        "Biometric 2FA verification failed. Please try again."
-      )
+    const tfaFailureMessage = getErrorMessage(
+      error,
+      "Biometric 2FA verification failed. Please try again."
     );
+    setTfaError(tfaFailureMessage);
+    const latestProximity = getLastShopProximity();
+    if (latestProximity) {
+      setShopProximity(latestProximity);
+    }
+    if (tfaFailureMessage.toLowerCase().includes("from the shop") || tfaFailureMessage.toLowerCase().includes("location")) {
+      setLocationError(tfaFailureMessage);
+    }
   } finally {
     setIsVerifyingTfa(false);
   }
@@ -1590,6 +1654,8 @@ const prepareAepsPayload = async (
       : retailerRefKey;
 
   const coords = await ensureConfirmedLocation();
+  setShopProximity(getLastShopProximity());
+  setLocationError("");
 
   return {
     outlet_id: outletId,
@@ -2146,6 +2212,8 @@ const handleConfirmAmount = async () => {
       }
 
       const coords = await ensureConfirmedLocation();
+      setShopProximity(getLastShopProximity());
+      setLocationError("");
 
       if (!selectedBank?.iin && !selectedBank?._id) {
         throw new Error("Please select a customer bank before withdrawing above ₹4,000.");
@@ -2457,6 +2525,8 @@ const handleConfirmAmount = async () => {
 
       // Geolocation (gatekeeper)
       const coords = await ensureConfirmedLocation();
+      setShopProximity(getLastShopProximity());
+      setLocationError("");
 
       const parsedData = parsePidXml(captureResult.data);
 
@@ -4545,6 +4615,68 @@ const handleConfirmAmount = async () => {
         </div>
       </section>
 
+      <section
+        className={`rounded-2xl border p-4 shadow-sm ${
+          locationError || (shopProximity && !shopProximity.withinServiceArea)
+            ? "border-red-200 bg-red-50"
+            : shopProximity?.withinServiceArea
+              ? "border-emerald-200 bg-emerald-50"
+              : "border-purple-100 bg-white"
+        }`}
+      >
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex items-start gap-3">
+            <div
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                locationError || (shopProximity && !shopProximity.withinServiceArea)
+                  ? "bg-red-100 text-red-600"
+                  : "bg-white text-purple-600"
+              }`}
+            >
+              <MapPin className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="text-sm font-bold text-slate-900">Your current location</h2>
+              {isRefreshingLocation ? (
+                <p className="mt-1 text-sm text-slate-600">Reading live GPS coordinates from this device...</p>
+              ) : locationError ? (
+                <p className="mt-1 text-sm font-medium text-red-700">{locationError}</p>
+              ) : shopProximity ? (
+                <>
+                  <p
+                    className={`mt-1 text-sm font-semibold ${
+                      shopProximity.withinServiceArea ? "text-emerald-700" : "text-red-700"
+                    }`}
+                  >
+                    {shopProximity.message}
+                  </p>
+                  <p className="mt-1 text-xs text-slate-600">
+                    Lat {shopProximity.user.latitude}, Long {shopProximity.user.longitude}
+                    {shopProximity.accuracyMeters != null
+                      ? ` · accuracy ±${Math.round(shopProximity.accuracyMeters)} m`
+                      : ""}
+                  </p>
+                </>
+              ) : (
+                <p className="mt-1 text-sm text-slate-600">
+                  Allow location access so AePS can use your live latitude and longitude.
+                </p>
+              )}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              void syncShopProximity().catch(() => undefined);
+            }}
+            disabled={isRefreshingLocation}
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-purple-200 bg-white px-3 py-2 text-xs font-semibold text-purple-700 hover:bg-purple-50 disabled:opacity-50"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${isRefreshingLocation ? "animate-spin" : ""}`} />
+            Refresh location
+          </button>
+        </div>
+      </section>
 
       <section className="hp-card overflow-hidden rounded-2xl p-5 sm:p-7">
         {step > 0 && step <= 2 && (
