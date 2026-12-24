@@ -911,13 +911,16 @@ export default function AdminRetailerDetails() {
     Others: undefined,
   };
 
+  const hasInvoiceTransactions =
+    (txPagination?.total ?? 0) > 0 || liveTransactions.length > 0;
+
   const handleGenerateInvoice = async () => {
     if (!id || !liveRetailer) return;
-    if (!txStartDate || !txEndDate) {
-      showToast("error", "Please select a start date and end date to generate the invoice.");
+    if (!hasInvoiceTransactions) {
+      showToast("error", "Generate invoice is available only when this retailer has transactions.");
       return;
     }
-    if (txStartDate > txEndDate) {
+    if (txStartDate && txEndDate && txStartDate > txEndDate) {
       showToast("error", "Start date cannot be after end date.");
       return;
     }
@@ -927,13 +930,14 @@ export default function AdminRetailerDetails() {
       const transactions: AdminTransaction[] = [];
       let page = 1;
       let totalPages = 1;
+      const hasDateRange = Boolean(txStartDate || txEndDate);
 
       do {
         const res = await getAdminRetailerTransactions(id, {
           service: txServiceMap[txFilter],
           status: "success",
-          startDate: txStartDate,
-          endDate: txEndDate,
+          startDate: hasDateRange ? txStartDate || undefined : undefined,
+          endDate: hasDateRange ? txEndDate || undefined : undefined,
           page,
           limit: 100,
         });
@@ -951,7 +955,12 @@ export default function AdminRetailerDetails() {
       });
 
       if (!invoice.lines.length) {
-        showToast("error", "No successful commission transactions found for the selected date range.");
+        showToast(
+          "error",
+          hasDateRange
+            ? "No successful commission transactions found for the selected date range."
+            : "No successful commission transactions found for this retailer."
+        );
         return;
       }
 
@@ -1717,7 +1726,12 @@ export default function AdminRetailerDetails() {
               <button
                 type="button"
                 onClick={handleGenerateInvoice}
-                disabled={invoiceGenerating}
+                disabled={invoiceGenerating || txLoading || !hasInvoiceTransactions}
+                title={
+                  hasInvoiceTransactions
+                    ? "Generate invoice"
+                    : "Generate invoice is available only when there are transactions"
+                }
                 className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[#315bd1] px-4 text-xs font-bold text-white shadow-sm hover:bg-[#2848a8] disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {invoiceGenerating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileText className="h-3.5 w-3.5" />}

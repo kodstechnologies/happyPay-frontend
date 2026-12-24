@@ -113,15 +113,50 @@ const formatInvoiceDate = (date: Date) =>
     year: "numeric",
   });
 
+const toDateOnly = (value?: string) => {
+  const raw = clean(value);
+  if (!raw) return "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) return "";
+  const year = parsed.getFullYear();
+  const month = String(parsed.getMonth() + 1).padStart(2, "0");
+  const day = String(parsed.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
+
 const formatPeriodLabel = (startDate: string, endDate: string) => {
-  const start = new Date(`${startDate}T00:00:00`);
-  const end = new Date(`${endDate}T00:00:00`);
+  const startValue = toDateOnly(startDate);
+  const endValue = toDateOnly(endDate);
+  if (!startValue && !endValue) return "ALL TRANSACTIONS";
+
+  const start = new Date(`${startValue || endValue}T00:00:00`);
+  const end = new Date(`${endValue || startValue}T00:00:00`);
   const monthYear = (d: Date) =>
     d
       .toLocaleDateString("en-GB", { month: "short", year: "numeric" })
       .toUpperCase();
   if (monthYear(start) === monthYear(end)) return monthYear(start);
   return `${formatInvoiceDate(start)} TO ${formatInvoiceDate(end)}`;
+};
+
+const resolveInvoicePeriod = (
+  startDate: string,
+  endDate: string,
+  transactions: AdminTransaction[]
+) => {
+  const startValue = toDateOnly(startDate);
+  const endValue = toDateOnly(endDate);
+  if (startValue || endValue) {
+    return formatPeriodLabel(startValue, endValue);
+  }
+
+  const txDates = transactions
+    .map((tx) => toDateOnly(tx.createdAt))
+    .filter(Boolean)
+    .sort();
+  if (!txDates.length) return "ALL TRANSACTIONS";
+  return formatPeriodLabel(txDates[0], txDates[txDates.length - 1]);
 };
 
 const resolveStateCode = (state?: string, stateCode?: string, gst?: string) => {
@@ -235,8 +270,8 @@ export const buildRetailerTaxInvoice = ({
 }: {
   retailer: AdminRetailer;
   transactions: AdminTransaction[];
-  startDate: string;
-  endDate: string;
+  startDate?: string;
+  endDate?: string;
   isDistributor?: boolean;
 }): RetailerTaxInvoice => {
   const grouped = new Map<string, InvoiceLineItem>();
@@ -297,7 +332,7 @@ export const buildRetailerTaxInvoice = ({
     invoiceNo,
     payoutRefNo: invoiceNo,
     invoiceDate: formatInvoiceDate(now),
-    invoicePeriod: formatPeriodLabel(startDate, endDate),
+    invoicePeriod: resolveInvoicePeriod(startDate || "", endDate || "", transactions),
     supplier: {
       name: clean(retailer.shop?.name) || clean(retailer.fullName) || "RETAILER",
       address: retailerAddress(retailer) || "-",
