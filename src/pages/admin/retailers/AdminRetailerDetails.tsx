@@ -45,6 +45,7 @@ import {
 } from "../../../apis/adminRetailer.apis";
 import { debitRetailerToAdminWallet } from "../../../services/api/admin/adminWalletApi";
 import EditRetailerProfileModal from "./EditRetailerProfileModal";
+import RetailerServiceAccess from "./RetailerServiceAccess";
 import {
   buildRetailerTaxInvoice,
   renderRetailerTaxInvoiceHtml,
@@ -58,7 +59,7 @@ import type {
   TransactionService,
 } from "../../../types/admin/retailer";
 
-type Tab = "registration" | "transactions" | "retailers";
+type Tab = "registration" | "transactions" | "services" | "retailers";
 type TxFilter = "All" | "AEPS" | "UPI Cashpoint" | "Aadhar pay" | "BBPS" | "DMT" | "CMS" | "Others";
 type DocStatus = "pending" | "approved" | "rejected";
 type DocFilter = "all" | "pending" | "approved" | "rejected";
@@ -84,6 +85,8 @@ export default function AdminRetailerDetails() {
       ? "retailers"
       : tabParam === "transactions"
       ? "transactions"
+      : tabParam === "services"
+      ? "services"
       : "registration"
   );
   const [txFilter, setTxFilter] = useState<TxFilter>("All");
@@ -1279,6 +1282,17 @@ export default function AdminRetailerDetails() {
           >
             Live Transactions
           </button>
+          <button
+            id="tab-services"
+            onClick={() => setActiveTab("services")}
+            className={`text-sm font-bold pb-3 px-1 transition-colors ${
+              activeTab === "services"
+                ? "text-[#315bd1] border-b-2 border-[#315bd1]"
+                : "text-slate-500 hover:text-slate-700"
+            }`}
+          >
+            Services
+          </button>
           {isDistributor && (
             <button
               id="tab-added-retailers"
@@ -1648,6 +1662,17 @@ export default function AdminRetailerDetails() {
               )}
             </section>
           </div>
+        )}
+
+        {activeTab === "services" && id && (
+          <RetailerServiceAccess
+            key={id}
+            retailerId={id}
+            serviceAccess={selected.serviceAccess}
+            onChange={(serviceAccess) =>
+              setLiveRetailer((prev) => (prev ? { ...prev, serviceAccess } : prev))
+            }
+          />
         )}
 
         {/* Tab 2: Live Transactions */}

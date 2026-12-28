@@ -10,6 +10,7 @@ import type {
 } from "../types/admin/retailer";
 import type { AxiosResponse } from "axios";
 import { lockUserWalletApi, unlockUserWalletApi } from "./walletLock.apis";
+import type { ServiceAccess, ServiceAccessPatch } from "../utils/serviceAccess";
 
 interface Envelope<T> {
   data: T;
@@ -101,6 +102,19 @@ export function getAdminDistributorSubRetailers(
     queryString ? `?${queryString}` : ""
   }`;
   return api.get<Envelope<SubRetailerListResponse>>(endpoint).then(unwrap);
+}
+
+/**
+ * PATCH /api/admin/retailers/:id/service-access
+ * Enables or disables services for a retailer or distributor.
+ */
+export function updateAdminRetailerServiceAccess(id: string, serviceAccess: ServiceAccessPatch) {
+  return api
+    .patch<Envelope<{ id: string; serviceAccess: ServiceAccess }>>(
+      `/api/admin/retailers/${id}/service-access`,
+      { serviceAccess }
+    )
+    .then(unwrap);
 }
 
 /**

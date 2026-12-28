@@ -9,6 +9,7 @@ import Dashboard from "../pages/Dasboard/Dashboard";
 import RetailerKycPending from "../pages/retailer/auth/RetailerKYCPending";
 import RetailerKycApproved from "../pages/retailer/auth/RetailerKYCApproved";
 
+import ServiceAccessGuard from "../components/ServiceAccessGuard";
 import Aeps from "../pages/retailer/aeps/Aeps";
 import AadhaarPay from "../pages/retailer/aadhaar-pay/AadhaarPay";
 import Dmt from "../pages/retailer/dmt/Dmt";
@@ -155,7 +156,11 @@ const Router: RouteObject[] = [
           // AEPS
           {
             path: "aeps",
-            element: <Aeps />,
+            element: (
+              <ServiceAccessGuard service="aeps" label="AEPS">
+                <Aeps />
+              </ServiceAccessGuard>
+            ),
           },
 
           // AADHAAR PAY
@@ -167,38 +172,66 @@ const Router: RouteObject[] = [
           // DMT
           {
             path: "dmt",
-            element: <Dmt />,
+            element: (
+              <ServiceAccessGuard service="dmt" label="DMT">
+                <Dmt />
+              </ServiceAccessGuard>
+            ),
           },
 
           // CMS
           {
             path: "cms",
-            element: <Cms />,
+            element: (
+              <ServiceAccessGuard service="cms" label="CMS">
+                <Cms />
+              </ServiceAccessGuard>
+            ),
           },
 
           // UPI CASH POINT
           {
             path: "upi-cash-point",
-            element: <UpiCashPoint />,
+            element: (
+              <ServiceAccessGuard service="upiCashpoint" label="UPI Cash Point">
+                <UpiCashPoint />
+              </ServiceAccessGuard>
+            ),
           },
           {
             path: "bbps",
-            element: <BBPS />,
+            element: (
+              <ServiceAccessGuard service="bbps" label="BBPS">
+                <BBPS />
+              </ServiceAccessGuard>
+            ),
           },
 
 
           // SETTLEMENT SUB-ROUTES
           {
             path: "settlement/bank",
-            element: <SettlementToBank />,
+            element: (
+              <ServiceAccessGuard service="settlement.bank" label="Transfer to Bank">
+                <SettlementToBank />
+              </ServiceAccessGuard>
+            ),
           },
           {
             path: "settlement/retailer",
-            element: <SettlementToRetailer />,
+            element: (
+              <ServiceAccessGuard service="settlement.retailer" label="Retailer to Retailer">
+                <SettlementToRetailer />
+              </ServiceAccessGuard>
+            ),
           },
           {
             path: "settlement/distributor",
-            element: <SettlementToDistributor />,
+            element: (
+              <ServiceAccessGuard service="settlement.distributor" label="Transfer to Distributor">
+                <SettlementToDistributor />
+              </ServiceAccessGuard>
+            ),
           },
 
           // TRANSACTIONS

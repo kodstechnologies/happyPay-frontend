@@ -1,14 +1,33 @@
-import { useState } from "react";
-import { Outlet, useNavigate } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
 
 import SidebarDesktop from "../../components/SidebarDesktop";
 import SidebarMobile from "../../components/SidebarMobile";
 import Navbar from "../../components/Navbar";
 import { logout } from "../../utils/auth";
-import { getAuthUser } from "../../context/AuthContext";
+import { getAuthUser, useAuth } from "../../context/AuthContext";
 
 const AppLayout = () => {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const { refreshServiceAccess } = useAuth();
+  const lastPath = useRef(pathname);
+
+  useEffect(() => {
+    if (lastPath.current === pathname) return;
+    lastPath.current = pathname;
+    void refreshServiceAccess();
+  }, [pathname, refreshServiceAccess]);
+
+  useEffect(() => {
+    const onFocus = () => void refreshServiceAccess();
+    window.addEventListener("focus", onFocus);
+    window.addEventListener("hp:service-disabled", onFocus);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("hp:service-disabled", onFocus);
+    };
+  }, [refreshServiceAccess]);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
  const user=getAuthUser()?.fullName
  console.log("Logdin user",getAuthUser())

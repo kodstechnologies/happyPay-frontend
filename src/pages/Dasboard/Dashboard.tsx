@@ -1,4 +1,6 @@
 import { showToast } from "../../utils/toast";
+import { useAuth } from "../../context/AuthContext";
+import { isServiceRouteEnabled } from "../../utils/serviceAccess";
 import { useState, useEffect, useCallback } from "react";
 import {
   Fingerprint,
@@ -94,6 +96,7 @@ const getAmountClasses = (type: Transaction["type"]) => {
 
 const Dashboard = () => {
   const navigate = useNavigate();
+  const { user: authUser } = useAuth();
 
 
 
@@ -599,10 +602,15 @@ const Dashboard = () => {
                 <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4">
                   {quickServices.map((service) => {
                     const Icon = service.icon;
+                    const serviceDisabled = Boolean(
+                      service.path && !isServiceRouteEnabled(authUser?.serviceAccess, service.path)
+                    );
                     return (
                       <button
                         key={service.title}
                         type="button"
+                        disabled={serviceDisabled}
+                        title={serviceDisabled ? `${service.title} is disabled for your account` : undefined}
                         onClick={() => {
                           if (service.comingSoon) {
                             handleComingSoonClick(service.title as ComingSoonService);
@@ -610,7 +618,11 @@ const Dashboard = () => {
                             handleServiceClick(service.path);
                           }
                         }}
-                        className="flex flex-col items-center justify-center p-3 sm:p-4 bg-white border border-slate-200 rounded-[16px] hover:shadow-lg hover:-translate-y-1 hover:border-[#315bd1]/40 transition-all duration-300 aspect-[4/3] sm:aspect-square group focus:outline-none focus:ring-2 focus:ring-[#315bd1]/20"
+                        className={`flex flex-col items-center justify-center p-3 sm:p-4 bg-white border border-slate-200 rounded-[16px] transition-all duration-300 aspect-[4/3] sm:aspect-square focus:outline-none focus:ring-2 focus:ring-[#315bd1]/20 ${
+                          serviceDisabled
+                            ? "cursor-not-allowed opacity-50"
+                            : "group hover:shadow-lg hover:-translate-y-1 hover:border-[#315bd1]/40"
+                        }`}
                       >
                         <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-full bg-slate-50 group-hover:bg-[#eef1ff] transition-colors duration-300 mb-2 sm:mb-3">
                           <Icon className="h-5 w-5 sm:h-6 sm:w-6 text-slate-500 group-hover:text-[#315bd1] transition-colors duration-300" strokeWidth={1.5} />
@@ -618,6 +630,9 @@ const Dashboard = () => {
                         <span className="text-[11px] sm:text-xs font-semibold text-slate-600 text-center leading-tight group-hover:text-[#315bd1] transition-colors duration-300">
                           {service.title}
                         </span>
+                        {serviceDisabled && (
+                          <span className="mt-1 text-[10px] font-semibold text-rose-600">Disabled</span>
+                        )}
                       </button>
                     );
                   })}

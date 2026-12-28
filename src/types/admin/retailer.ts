@@ -1,3 +1,5 @@
+import type { ServiceAccess } from "../../utils/serviceAccess";
+
 // ---------------------------------------------------------------------------
 // Existing types — NOT modified
 // ---------------------------------------------------------------------------
@@ -56,6 +58,7 @@ export interface AdminRetailer {
   walletBalance?: number;
   balance?: number;
   isWalletLocked?: boolean;
+  serviceAccess?: ServiceAccess;
   createdAt?: string;
   updatedAt?: string;
 }

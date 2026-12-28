@@ -69,6 +69,7 @@ import {
 import { getToken } from "../../../utils/auth";
 import { extractReturnedAccountBalance, formatAccountBalance } from "../../../utils/aepsBalance";
 import { useAuth } from "../../../context/AuthContext";
+import { isServiceEnabled, type AepsServiceKey } from "../../../utils/serviceAccess";
 
 type Step = 0 | 1 | 2;
 
@@ -78,6 +79,14 @@ type ServiceId =
   | "mini-statement"
   | "balance-withdrawal"
   | "cash-deposit";
+
+const SERVICE_ACCESS_REQUIREMENTS: Record<ServiceId, AepsServiceKey[]> = {
+  "cash-withdrawal": ["cashWithdrawal"],
+  "balance-check": ["balanceEnquiry"],
+  "mini-statement": ["miniStatement"],
+  "balance-withdrawal": ["balanceEnquiry", "cashWithdrawal"],
+  "cash-deposit": ["cashDeposit"],
+};
 
 type ModalType =
   | ""
@@ -1589,9 +1598,15 @@ const handleBankSelect = (bank: Bank) => {
  * ============================================================
  */
 
+const isAepsServiceEnabled = (serviceId: ServiceId) =>
+  SERVICE_ACCESS_REQUIREMENTS[serviceId].every((key) =>
+    isServiceEnabled(authUser?.serviceAccess, `aeps.${key}`)
+  );
+
 const handleServiceClick = (
   serviceId: ServiceId
 ) => {
+  if (!isAepsServiceEnabled(serviceId)) return;
   setSelectedService(serviceId);
 
   if (
@@ -3715,15 +3730,20 @@ const handleConfirmAmount = async () => {
           {services.map((service) => {
             const Icon = service.icon;
             const selected = selectedService === service.id;
+            const serviceDisabled = !isAepsServiceEnabled(service.id);
 
             return (
               <button
                 type="button"
                 key={service.id}
+                disabled={serviceDisabled}
                 onClick={() => handleServiceClick(service.id)}
-                className={`group relative rounded-2xl border p-5 text-left transition-all duration-200 hover:-translate-y-1 hover:shadow-md ${selected
-                  ? "border-purple-600 bg-purple-50/40 shadow-sm ring-2 ring-purple-600/20"
-                  : "border-slate-200/90 bg-white hover:border-purple-300"
+                className={`relative rounded-2xl border p-5 text-left transition-all duration-200 ${serviceDisabled
+                  ? "cursor-not-allowed border-slate-200 bg-slate-50 opacity-60"
+                  : `group hover:-translate-y-1 hover:shadow-md ${selected
+                    ? "border-purple-600 bg-purple-50/40 shadow-sm ring-2 ring-purple-600/20"
+                    : "border-slate-200/90 bg-white hover:border-purple-300"
+                  }`
                   }`}
               >
                 <div className="flex items-center justify-between">
@@ -3746,10 +3766,14 @@ const handleConfirmAmount = async () => {
                   {service.description}
                 </p>
 
-                <div className="mt-4 flex items-center gap-1 text-xs font-bold text-purple-600 opacity-90 group-hover:translate-x-1 transition-transform">
-                  <span>Proceed</span>
-                  <ChevronRight className="h-3.5 w-3.5" />
-                </div>
+                {serviceDisabled ? (
+                  <p className="mt-4 text-xs font-bold text-rose-600">Disabled for your account</p>
+                ) : (
+                  <div className="mt-4 flex items-center gap-1 text-xs font-bold text-purple-600 opacity-90 group-hover:translate-x-1 transition-transform">
+                    <span>Proceed</span>
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </div>
+                )}
               </button>
             );
           })}

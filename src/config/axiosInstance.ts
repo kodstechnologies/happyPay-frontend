@@ -69,6 +69,9 @@ api.interceptors.response.use(
         // If retailer/distributor is blocked/suspended (403), logout and redirect to login
         if (status === 403 && !isUrlAdmin && !isPortalAdmin) {
             const message = error?.response?.data?.message || "";
+            if (error?.response?.data?.code === "SERVICE_DISABLED" && typeof window !== "undefined") {
+                window.dispatchEvent(new Event("hp:service-disabled"));
+            }
             if (message.toLowerCase().includes("blocked") || 
                 message.toLowerCase().includes("suspended") ||
                 message.toLowerCase().includes("inactive")) {

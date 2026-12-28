@@ -216,7 +216,19 @@ export default function AdminRetailers() {
       setDeletingItem(null);
     } catch (err) {
       console.error("Failed to delete retailer:", err);
-      showToast("error", "Failed to delete retailer");
+      const apiMessage =
+        (err as { response?: { data?: { message?: string; error?: string } } })
+          ?.response?.data?.message ||
+        (err as { response?: { data?: { message?: string; error?: string } } })
+          ?.response?.data?.error;
+      showToast(
+        "error",
+        typeof apiMessage === "string" && apiMessage.trim()
+          ? apiMessage
+          : "Failed to delete retailer"
+      );
+      // Keep the confirmation modal open so the admin can retry after
+      // resolving the wallet balance.
     } finally {
       setIsDeleting(false);
     }

@@ -26,6 +26,7 @@ export interface AuthContextType {
   walletLockReason: string | null;
   walletLockedAt: string | null;
   refreshWalletLock: () => Promise<void>;
+  refreshServiceAccess: () => Promise<void>;
 }
 
 // In-memory module-level accessor for utility functions and non-React consumers
@@ -96,6 +97,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       // Non-fatal: keep the last known lock state
     }
   }, [applyWalletLock]);
+
+  const refreshServiceAccess = useCallback(async () => {
+    if (!getToken()) return;
+    try {
+      const res = await getAuthenticatedRetailer();
+      const next = res?.data?.serviceAccess;
+      const current = inMemoryAuthUser;
+      if (!next || !current) return;
+      if (JSON.stringify(current.serviceAccess) === JSON.stringify(next)) return;
+      const updated = { ...current, serviceAccess: next };
+      inMemoryAuthUser = updated;
+      setUserState(updated);
+    } catch {
+      // Non-fatal: keep the last known service access
+    }
+  }, []);
 
   const login = useCallback(
     (userData: RetailerUser) => {
@@ -231,6 +248,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         walletLockReason: walletLock.reason,
         walletLockedAt: walletLock.lockedAt,
         refreshWalletLock,
+        refreshServiceAccess,
       }}
     >
       {children}

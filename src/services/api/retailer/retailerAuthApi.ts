@@ -1,5 +1,6 @@
 import api from "../../../config/axiosInstance";
 import type { AxiosResponse } from "axios";
+import type { ServiceAccess } from "../../../utils/serviceAccess";
 
 interface ApiEnvelope<T, M = unknown> {
   success: boolean;
@@ -717,6 +718,7 @@ export interface RetailerUser {
   isActive: boolean;
   isMpinSet?: boolean;
   walletLock?: WalletLockInfo | null;
+  serviceAccess?: ServiceAccess;
   role?: {
     name: string;
   };

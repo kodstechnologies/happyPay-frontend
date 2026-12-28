@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import { getWalletBalance, setWalletBalance } from "../../../utils/wallet";
 import { getWalletBalanceApi } from "../../../apis/wallet.apis";
 import { useAuth } from "../../../context/AuthContext";
+import { isServiceEnabled } from "../../../utils/serviceAccess";
 
 const formatAmount = (amount: number) =>
   amount.toLocaleString("en-IN", {
@@ -26,6 +27,9 @@ export default function Wallet() {
 
   // Load retailer details from in-memory session
   const { user: retailerUser } = useAuth();
+  const settlementPath = (["bank", "retailer", "distributor"] as const).find((key) =>
+    isServiceEnabled(retailerUser?.serviceAccess, `settlement.${key}`)
+  );
 
   const fetchBalance = useCallback(async (showLoader = true) => {
     if (showLoader) {
@@ -201,10 +205,11 @@ export default function Wallet() {
           <div className="mt-5 flex items-center gap-3">
             <button
               type="button"
-              onClick={() => navigate("/retailer/settlement/bank")}
-              disabled={isWalletLocked}
+              onClick={() => settlementPath && navigate(`/retailer/settlement/${settlementPath}`)}
+              disabled={isWalletLocked || !settlementPath}
+              title={settlementPath ? undefined : "Settlement is disabled for your account"}
               className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-bold shadow-sm transition active:scale-[0.98] ${
-                isWalletLocked
+                isWalletLocked || !settlementPath
                   ? "border-slate-300 bg-slate-100 text-slate-500 cursor-not-allowed"
                   : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
               }`}
