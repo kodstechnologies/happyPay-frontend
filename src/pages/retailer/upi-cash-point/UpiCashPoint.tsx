@@ -470,15 +470,22 @@ const UpiCashPoint: React.FC<UpiCashPointProps> = ({ onBack }) => {
         localStorage.setItem(fpKey, deviceFingerprint);
       }
 
+      // Unique merchant reference ID per onboarding attempt (~17 chars alnum)
+      const merchantRefId = Array.from(
+        { length: 17 },
+        () => "abcdefghijklmnopqrstuvwxyz0123456789"[Math.floor(Math.random() * 36)]
+      ).join("");
+
       const res = await sellerOnboardingApi({
         merchantId,
         osVersion,
         osType:            isAndroid ? "ANDROID" : isIos ? "IOS" : "WEB",
         appVersion:        "1.0.0",
         deviceFingerprint,
+        merchantRefId,
         // ipaddress omitted — backend resolves the real client IP from the request
-        latitude:          String(coords.latitude),
-        longitude:         String(coords.longitude),
+        latitude:          Number(coords.latitude).toFixed(4),
+        longitude:         Number(coords.longitude).toFixed(4),
       });
 
       const resMsg = String(res.data?.msg || res.data?.message || res.message || "").trim();

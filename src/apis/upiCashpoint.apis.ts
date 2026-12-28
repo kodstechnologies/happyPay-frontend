@@ -252,6 +252,7 @@ export interface SellerOnboardingPayload {
   appVersion: string;
   deviceFingerprint: string;
   ipaddress?: string; // optional — backend resolves the real client IP
+  merchantRefId?: string; // optional — backend generates one if omitted
   latitude: string | number;
   longitude: string | number;
 }
