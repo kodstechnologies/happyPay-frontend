@@ -445,12 +445,37 @@ const UpiCashPoint: React.FC<UpiCashPointProps> = ({ onBack }) => {
     try {
       const coords = await getGeolocationCoordinates();
 
+      const ua = navigator.userAgent;
+      const isAndroid = /Android/i.test(ua);
+      const isIos = /iPhone|iPad|iPod/i.test(ua);
+
+      // Real OS version parsed from UA (e.g. "Android 13" -> "13",
+      // "CPU iPhone OS 17_0" -> "17.0"); fallback "1.0" for web/unknown.
+      const androidMatch = ua.match(/Android\s+(\d+(?:\.\d+)*)/i);
+      const iosMatch = ua.match(/(?:iPhone\s+)?OS\s+(\d+)[_\s](\d+)/i);
+      const osVersion = isAndroid
+        ? androidMatch?.[1] || "1.0"
+        : isIos
+        ? iosMatch ? `${iosMatch[1]}.${iosMatch[2]}` : "1.0"
+        : "1.0";
+
+      // Stable per-device fingerprint (32-char hex), persisted in localStorage
+      // so repeat onboardings reuse the same value.
+      const fpKey = "upi_device_fingerprint";
+      let deviceFingerprint = localStorage.getItem(fpKey) || "";
+      if (!/^[0-9a-f]{32}$/i.test(deviceFingerprint)) {
+        const bytes = new Uint8Array(16);
+        crypto.getRandomValues(bytes);
+        deviceFingerprint = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+        localStorage.setItem(fpKey, deviceFingerprint);
+      }
+
       const res = await sellerOnboardingApi({
         merchantId,
-        osVersion:         navigator.userAgent.slice(0, 50),
-        osType:            /Android/i.test(navigator.userAgent) ? "Android" : /iPhone|iPad/i.test(navigator.userAgent) ? "iOS" : "Web",
+        osVersion,
+        osType:            isAndroid ? "ANDROID" : isIos ? "IOS" : "WEB",
         appVersion:        "1.0.0",
-        deviceFingerprint: `${navigator.userAgent}_${Date.now()}`,
+        deviceFingerprint,
         // ipaddress omitted — backend resolves the real client IP from the request
         latitude:          String(coords.latitude),
         longitude:         String(coords.longitude),
