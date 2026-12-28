@@ -18,12 +18,15 @@ import {
   ArrowUpRight,
   ShieldCheck,
   Loader2,
+  BadgeIndianRupee,
 } from "lucide-react";
 import {
   getTransactionsApi,
   type TransactionItem,
   type PaginationInfo,
 } from "../../apis/transaction.apis";
+import { useSearchParams } from "react-router-dom";
+import CommissionHistory from "./CommissionHistory";
 
 
 
@@ -120,7 +123,7 @@ function ExpandableDescription({ text, maxLength = 45 }: ExpandableDescriptionPr
 }
 
 
-export default function Transactions() {
+function TransactionHistory() {
   const searchInputId = useId();
   const dateInputId = useId();
   const serviceSelectId = useId();
@@ -177,6 +180,7 @@ export default function Transactions() {
           search: debouncedSearch,
           startDate: dateFilter || undefined,
           endDate: dateFilter || undefined,
+          excludeCommission: true,
         });
 
         if (response && response.success && response.data) {
@@ -226,6 +230,7 @@ export default function Transactions() {
           search: debouncedSearch,
           startDate: dateFilter || undefined,
           endDate: dateFilter || undefined,
+          excludeCommission: true,
         });
 
         if (isMounted) {
@@ -297,31 +302,6 @@ export default function Transactions() {
 
   return (
     <div className="w-full">
-      {/* Header */}
-      <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#7c3aed]">
-            History & Records
-          </p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">
-            Transactions
-          </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Search, filter, and review all your wallet and service transactions.
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => fetchPage(pagination.page)}
-          disabled={isLoading}
-          className="inline-flex items-center gap-2 self-start sm:self-auto rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 hover:text-[#7c3aed] disabled:opacity-50"
-        >
-          <RefreshCw className={`h-4 w-4 ${isLoading ? "animate-spin text-[#7c3aed]" : ""}`} />
-          {isLoading ? "Syncing..." : "Refresh"}
-        </button>
-      </section>
-
       {/* Main Card */}
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         {/* Filter Controls Bar */}
@@ -339,15 +319,26 @@ export default function Transactions() {
               )}
             </div>
 
-            {hasActiveFilters && (
+            <div className="flex items-center gap-3">
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={clearAllFilters}
+                  className="text-xs font-bold text-[#7c3aed] hover:underline"
+                >
+                  Reset Filters
+                </button>
+              )}
               <button
                 type="button"
-                onClick={clearAllFilters}
-                className="text-xs font-bold text-[#7c3aed] hover:underline"
+                onClick={() => fetchPage(pagination.page)}
+                disabled={isLoading}
+                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 hover:text-[#7c3aed] disabled:opacity-50"
               >
-                Reset Filters
+                <RefreshCw className={`h-4 w-4 ${isLoading ? "animate-spin text-[#7c3aed]" : ""}`} />
+                {isLoading ? "Syncing..." : "Refresh"}
               </button>
-            )}
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 pt-2">
@@ -491,7 +482,6 @@ export default function Transactions() {
                   <th className="px-5 py-3 font-semibold">Description / Payee</th>
                   <th className="px-5 py-3 font-semibold">Flow</th>
                   <th className="px-5 py-3 font-semibold">Amount</th>
-                  <th className="px-5 py-3 font-semibold">Commission</th>
                   <th className="px-5 py-3 font-semibold">Status</th>
                   <th className="px-5 py-3 font-semibold">Date & Time</th>
                   <th className="px-5 py-3 font-semibold text-right">Action</th>
@@ -579,34 +569,6 @@ export default function Transactions() {
                         >
                           {isCredit ? "+" : "-"}₹{formatAmount(tx.amount || 0)}
                         </span>
-                      </td>
-
-                      {/* Commission */}
-                      <td className="px-5 py-4">
-                        {(() => {
-                          const cb = tx.commissionBreakdown;
-                          const gross = Number(cb?.retailerCommission ?? tx.commissionEarned ?? 0);
-                          const tds = Number(cb?.retailerTds || 0);
-                          const gst = Number(cb?.retailerGst || 0);
-                          const net = Number(cb?.retailerNetCommission || tx.commissionEarned || 0);
-                          if (gross <= 0 && net <= 0) {
-                            return <span className="text-slate-400 font-medium text-xs">—</span>;
-                          }
-                          return (
-                            <div className="space-y-0.5">
-                              <span className="inline-flex items-center rounded-lg bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700 border border-emerald-200">
-                                +₹{formatAmount(net)}
-                              </span>
-                              {(tds > 0 || gst > 0) && (
-                                <p className="text-[10px] leading-tight text-slate-400">
-                                  Gross ₹{formatAmount(gross)}
-                                  {tds > 0 && ` · TDS -₹${formatAmount(tds)}`}
-                                  {gst > 0 && ` · GST -₹${formatAmount(gst)}`}
-                                </p>
-                              )}
-                            </div>
-                          );
-                        })()}
                       </td>
 
                       {/* Status */}
@@ -876,119 +838,21 @@ export default function Transactions() {
                 </div>
               )}
 
-              {Number(selectedTxn.commissionEarned || 0) > 0 ? (
+              {Number(selectedTxn.commissionBreakdown?.providerCharge || 0) > 0 && (
                 <div className="flex justify-between py-1 border-b border-slate-50">
-                  <span className="text-slate-500">Commission Earned</span>
-                  <span className="font-bold text-emerald-600">
-                    +₹{formatAmount(selectedTxn.commissionEarned || 0)}
+                  <span className="text-slate-500">Provider Charge</span>
+                  <span className="font-semibold text-rose-600">
+                    -₹{formatAmount(selectedTxn.commissionBreakdown?.providerCharge || 0)}
                   </span>
                 </div>
-              ) : null}
+              )}
 
-              {/* Commission Breakdown Details */}
-              {selectedTxn.commissionBreakdown && (
-                <div className="mt-3 p-3 bg-slate-50 rounded-xl border border-slate-100">
-                  <p className="text-[10px] font-bold text-slate-700 uppercase tracking-wider mb-2">
-                    Commission Breakdown
-                  </p>
-                  <div className="space-y-1.5">
-                    {selectedTxn.commissionBreakdown.retailerCommission !== undefined && (
-                      <div className="flex justify-between text-xs">
-                        <span className="text-slate-500">Retailer Commission (gross)</span>
-                        <span className="font-semibold text-emerald-600">
-                          +₹{formatAmount(selectedTxn.commissionBreakdown.retailerCommission)}
-                        </span>
-                      </div>
-                    )}
-                    {Number(selectedTxn.commissionBreakdown.retailerTds || 0) > 0 && (
-                      <div className="flex justify-between text-xs">
-                        <span className="text-slate-500">TDS @ 0.5%</span>
-                        <span className="font-semibold text-rose-600">
-                          -₹{formatAmount(selectedTxn.commissionBreakdown.retailerTds || 0)}
-                        </span>
-                      </div>
-                    )}
-                    {Number(selectedTxn.commissionBreakdown.retailerGst || 0) > 0 && (
-                      <div className="flex justify-between text-xs">
-                        <span className="text-slate-500">GST @ 18%</span>
-                        <span className="font-semibold text-rose-600">
-                          -₹{formatAmount(selectedTxn.commissionBreakdown.retailerGst || 0)}
-                        </span>
-                      </div>
-                    )}
-                    {Number(selectedTxn.commissionBreakdown.retailerNetCommission || 0) > 0 && (
-                      <div className="flex justify-between text-xs">
-                        <span className="text-slate-500 font-semibold">Net Retailer Commission</span>
-                        <span className="font-bold text-emerald-700">
-                          +₹{formatAmount(selectedTxn.commissionBreakdown.retailerNetCommission || 0)}
-                        </span>
-                      </div>
-                    )}
-                    {selectedTxn.commissionBreakdown.distributorCommission !== undefined && selectedTxn.commissionBreakdown.distributorCommission > 0 && (
-                      <div className="flex justify-between text-xs">
-                        <span className="text-slate-500">Distributor Commission (gross)</span>
-                        <span className="font-semibold text-blue-600">
-                          +₹{formatAmount(selectedTxn.commissionBreakdown.distributorCommission)}
-                        </span>
-                      </div>
-                    )}
-                    {Number(selectedTxn.commissionBreakdown.distributorTds || 0) > 0 && (
-                      <div className="flex justify-between text-xs">
-                        <span className="text-slate-500">Distributor TDS @ 0.5%</span>
-                        <span className="font-semibold text-rose-600">
-                          -₹{formatAmount(selectedTxn.commissionBreakdown.distributorTds || 0)}
-                        </span>
-                      </div>
-                    )}
-                    {Number(selectedTxn.commissionBreakdown.distributorGst || 0) > 0 && (
-                      <div className="flex justify-between text-xs">
-                        <span className="text-slate-500">Distributor GST @ 18%</span>
-                        <span className="font-semibold text-rose-600">
-                          -₹{formatAmount(selectedTxn.commissionBreakdown.distributorGst || 0)}
-                        </span>
-                      </div>
-                    )}
-                    {Number(selectedTxn.commissionBreakdown.distributorNetCommission || 0) > 0 && (
-                      <div className="flex justify-between text-xs">
-                        <span className="text-slate-500 font-semibold">Net Distributor Commission</span>
-                        <span className="font-bold text-blue-700">
-                          +₹{formatAmount(selectedTxn.commissionBreakdown.distributorNetCommission || 0)}
-                        </span>
-                      </div>
-                    )}
-                    {selectedTxn.commissionBreakdown.adminCommission !== undefined && selectedTxn.commissionBreakdown.adminCommission > 0 && (
-                      <div className="flex justify-between text-xs">
-                        <span className="text-slate-500">Admin Commission</span>
-                        <span className="font-semibold text-slate-700">
-                          ₹{formatAmount(selectedTxn.commissionBreakdown.adminCommission)}
-                        </span>
-                      </div>
-                    )}
-                    {selectedTxn.commissionBreakdown.providerCharge !== undefined && selectedTxn.commissionBreakdown.providerCharge > 0 && (
-                      <div className="flex justify-between text-xs">
-                        <span className="text-slate-500">Provider Charge</span>
-                        <span className="font-semibold text-rose-600">
-                          -₹{formatAmount(selectedTxn.commissionBreakdown.providerCharge)}
-                        </span>
-                      </div>
-                    )}
-                    {selectedTxn.commissionBreakdown.totalChargesDeducted !== undefined && selectedTxn.commissionBreakdown.totalChargesDeducted > 0 && (
-                      <div className="flex justify-between text-xs pt-1 border-t border-slate-200">
-                        <span className="text-slate-500 font-semibold">Total Charges</span>
-                        <span className="font-bold text-rose-600">
-                          -₹{formatAmount(selectedTxn.commissionBreakdown.totalChargesDeducted)}
-                        </span>
-                      </div>
-                    )}
-                    {selectedTxn.commissionBreakdown.totalCommission !== undefined && (
-                      <div className="flex justify-between text-xs pt-1 border-t border-slate-200">
-                        <span className="text-slate-500 font-semibold">Total Commission</span>
-                        <span className="font-bold text-emerald-600">
-                          +₹{formatAmount(selectedTxn.commissionBreakdown.totalCommission)}
-                        </span>
-                      </div>
-                    )}
-                  </div>
+              {Number(selectedTxn.commissionBreakdown?.totalChargesDeducted || selectedTxn.charges || 0) > 0 && (
+                <div className="flex justify-between py-1 border-b border-slate-50">
+                  <span className="text-slate-500">Total Charges</span>
+                  <span className="font-bold text-rose-600">
+                    -₹{formatAmount(selectedTxn.commissionBreakdown?.totalChargesDeducted || selectedTxn.charges || 0)}
+                  </span>
                 </div>
               )}
 
@@ -1034,6 +898,68 @@ export default function Transactions() {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+const HISTORY_TABS = [
+  { id: "transactions", label: "Transaction History", icon: Activity },
+  { id: "commissions", label: "Commission History", icon: BadgeIndianRupee },
+] as const;
+
+type HistoryTab = (typeof HISTORY_TABS)[number]["id"];
+
+export default function Transactions() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab: HistoryTab = searchParams.get("tab") === "commissions" ? "commissions" : "transactions";
+
+  const selectTab = (tab: HistoryTab) => {
+    const next = new URLSearchParams(searchParams);
+    if (tab === "commissions") next.set("tab", tab);
+    else next.delete("tab");
+    setSearchParams(next, { replace: true });
+  };
+
+  return (
+    <div className="flex w-full flex-col gap-5">
+      <section>
+        <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#7c3aed]">
+          History & Records
+        </p>
+        <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">
+          Transactions
+        </h1>
+        <p className="mt-1 text-sm text-slate-500">
+          Review your wallet and service transactions and the commission you earned.
+        </p>
+      </section>
+
+      <div role="tablist" aria-label="History type" className="inline-flex flex-wrap gap-1 self-start rounded-2xl border border-slate-200 bg-white p-1 shadow-sm">
+        {HISTORY_TABS.map(({ id, label, icon: Icon }) => {
+          const active = activeTab === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              id={`history-tab-${id}`}
+              aria-selected={active}
+              aria-controls={`history-panel-${id}`}
+              onClick={() => selectTab(id)}
+              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition sm:text-sm ${
+                active ? "bg-[#7c3aed] text-white shadow-sm" : "text-slate-500 hover:bg-[#f8f5ff] hover:text-[#7c3aed]"
+              }`}
+            >
+              <Icon className="h-4 w-4" />
+              {label}
+            </button>
+          );
+        })}
+      </div>
+
+      <div role="tabpanel" id={`history-panel-${activeTab}`} aria-labelledby={`history-tab-${activeTab}`}>
+        {activeTab === "commissions" ? <CommissionHistory /> : <TransactionHistory />}
+      </div>
     </div>
   );
 }

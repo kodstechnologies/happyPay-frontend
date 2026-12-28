@@ -26,6 +26,8 @@ import {
   type PaginationMeta,
 } from "../../services/api/retailer/retailerAuthApi";
 import Pagination from "../../components/common/Pagination";
+import ExportMenu from "../../components/common/ExportMenu";
+import type { ExportTableOptions } from "../../utils/tableExport";
 
 export default function DistributorDashboard() {
   const { user, refreshUser } = useAuth();
@@ -156,6 +158,22 @@ export default function DistributorDashboard() {
     setHistoryPagination(null);
     setHistoryPage(1);
   };
+
+  const buildHistoryExport = (): ExportTableOptions => ({
+    title: `Wallet Transaction History - ${historyRetailer?.name || "Retailer"}`,
+    fileName: `wallet_history_${historyRetailer?.id || "retailer"}`,
+    columns: ["Date", "Service", "Type", "Amount (₹)", "Status", "Details"],
+    rows: historyTxns.map((txn) => [
+      txn.date || txn.createdAt
+        ? new Date(txn.date || txn.createdAt || "").toLocaleString("en-IN")
+        : "-",
+      txn.service || "-",
+      String(txn.type || "").toUpperCase() || "-",
+      Number(txn.amount || 0).toFixed(2),
+      String(txn.status || "-").toUpperCase(),
+      txn.narration || "-",
+    ]),
+  });
 
   // Called when a new retailer is successfully registered
   const handleRegistrationComplete = async () => {
@@ -535,14 +553,20 @@ export default function DistributorDashboard() {
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={closeHistory}
-                disabled={historyLoading}
-                className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 disabled:opacity-50"
-              >
-                <X className="h-5 w-5" />
-              </button>
+              <div className="flex items-center gap-2">
+                <ExportMenu
+                  getExportData={buildHistoryExport}
+                  disabled={historyLoading || historyTxns.length === 0}
+                />
+                <button
+                  type="button"
+                  onClick={closeHistory}
+                  disabled={historyLoading}
+                  className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 disabled:opacity-50"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
             </div>
 
             {/* Transactions Table */}

@@ -1,7 +1,9 @@
-import { useState, useEffect, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
-import { Bell, Menu } from "lucide-react";
+import { useState, useEffect, useCallback, useRef } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { Bell, Menu, Wallet } from "lucide-react";
 import { getNotifications } from "../apis/notifications.apis";
+import { getWalletBalanceApi } from "../apis/wallet.apis";
+import { WALLET_BALANCE_REFRESH_EVENT } from "../utils/wallet";
 
 interface NavbarProps {
   onOpenSidebar?: () => void;
@@ -10,7 +12,41 @@ interface NavbarProps {
 
 const Navbar = ({ onOpenSidebar, UserName = "Retailer" }: NavbarProps) => {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const [unreadCount, setUnreadCount] = useState<number>(0);
+  const [walletBalance, setWalletBalance] = useState<number | null>(null);
+  const balanceRequest = useRef(0);
+
+  const loadWalletBalance = useCallback(() => {
+    const requestId = ++balanceRequest.current;
+    getWalletBalanceApi()
+      .then((response) => {
+        if (requestId !== balanceRequest.current || !response?.data) return;
+        const balance = Number(response.data.availableBalance ?? response.data.balance ?? 0);
+        setWalletBalance(Number.isFinite(balance) ? balance : 0);
+      })
+      .catch((error) => {
+        console.error("Failed to load retailer wallet balance:", error);
+      });
+  }, []);
+
+  useEffect(() => {
+    loadWalletBalance();
+  }, [pathname, loadWalletBalance]);
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const scheduleRefresh = () => {
+      clearTimeout(timer);
+      timer = setTimeout(loadWalletBalance, 400);
+    };
+    const events = [WALLET_BALANCE_REFRESH_EVENT, "hp:notification:update", "focus"];
+    events.forEach((name) => window.addEventListener(name, scheduleRefresh));
+    return () => {
+      clearTimeout(timer);
+      events.forEach((name) => window.removeEventListener(name, scheduleRefresh));
+    };
+  }, [loadWalletBalance]);
 
   const loadUnreadCount = useCallback(() => {
     getNotifications({ unread: true, limit: 1 })
@@ -49,8 +85,8 @@ const Navbar = ({ onOpenSidebar, UserName = "Retailer" }: NavbarProps) => {
         </button>
 
         <div className="flex min-w-0 items-center gap-3">
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#a7aebc]">
+          <div className="min-w-0">
+            <p className="truncate text-[11px] font-semibold uppercase tracking-[0.14em] text-[#a7aebc]">
               Retailer workspace
             </p>
 
@@ -63,7 +99,24 @@ const Navbar = ({ onOpenSidebar, UserName = "Retailer" }: NavbarProps) => {
 
       {/* RIGHT ACTIONS */}
       <div className="flex shrink-0 items-center gap-2">
-        {/* LIVE STATUS */}
+        {/* WALLET BALANCE */}
+        <button
+          type="button"
+          onClick={() => navigate("/retailer/wallet")}
+          title="Wallet balance"
+          aria-label={walletBalance === null ? "Wallet balance" : `Wallet balance ₹${walletBalance.toFixed(2)}`}
+          className="flex h-10 items-center gap-2 rounded-xl border border-[#ede7fc] bg-[#f8f5ff] px-2.5 text-[#7c3aed] transition hover:border-[#7c3aed]/40 hover:bg-[#f1ebff] sm:px-3"
+        >
+          <Wallet className="h-[18px] w-[18px] shrink-0" />
+          <span className="flex flex-col items-start leading-tight">
+            <span className="hidden text-[10px] font-medium text-slate-500 sm:block">Wallet Balance</span>
+            <span className="whitespace-nowrap text-xs font-bold text-slate-900 sm:text-sm">
+              {walletBalance === null
+                ? "₹—"
+                : `₹${walletBalance.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+            </span>
+          </span>
+        </button>
 
         {/* NOTIFICATIONS */}
         <button

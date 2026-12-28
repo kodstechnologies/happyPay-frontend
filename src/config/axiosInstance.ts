@@ -2,6 +2,29 @@ import axios from "axios";
 import { getToken } from "../utils/auth";
 import { getAdminToken, clearAdminSession } from "../utils/adminAuth";
 import { logout } from "../utils/auth";
+import { requestWalletBalanceRefresh } from "../utils/wallet";
+
+const WALLET_AFFECTING_ROUTES = [
+    "/api/v1/aeps/verify-tfa",
+    "/api/v1/aeps/mini-statement",
+    "/api/v1/aeps/cash-withdraw",
+    "/api/v1/aeps/cash-deposit",
+    "/api/v1/dmt/do-transaction",
+    "/api/v1/dmt/verify-account",
+    "/api/v1/bbps/pay-bill",
+    "/api/v1/upi-cashpoint/confirm-payment",
+    "/api/v1/wallet/settlement/payout",
+    "/api/v1/wallet/settlement/retailer/transfer",
+    "/api/v1/wallet/settlement/distributor/transfer",
+    "/api/v1/payments/verify",
+];
+
+const notifyWalletChange = (url = "") => {
+    if (typeof window === "undefined") return;
+    if (WALLET_AFFECTING_ROUTES.includes(url) || /^\/api\/v1\/pricing\/[^/]+\/subscribe$/.test(url)) {
+        requestWalletBalanceRefresh();
+    }
+};
 
 const api = axios.create({
     baseURL: import.meta.env.VITE_API_URL || "http://localhost:7000",
@@ -45,8 +68,12 @@ api.interceptors.request.use(
 );
 
 api.interceptors.response.use(
-    (response) => response,
+    (response) => {
+        notifyWalletChange(response.config?.url);
+        return response;
+    },
     (error) => {
+        notifyWalletChange(error?.config?.url);
         const status = error?.response?.status;
         const url = error?.config?.url || "";
         const isUrlAdmin =

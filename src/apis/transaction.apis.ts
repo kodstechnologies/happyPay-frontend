@@ -46,6 +46,7 @@ export interface TransactionItem {
   status: "pending" | "success" | "failed" | "reversed" | string;
   description?: string;
   commissionEarned?: number;
+  charges?: number;
   commissionBreakdown?: CommissionBreakdown;
 
   createdAt: string;
@@ -70,6 +71,7 @@ export interface GetTransactionsParams {
   search?: string;
   startDate?: string;
   endDate?: string;
+  excludeCommission?: boolean;
 }
 
 export interface TransactionListResponse {
@@ -88,6 +90,52 @@ export const getTransactionsApi = async (
   params: GetTransactionsParams = {}
 ): Promise<TransactionListResponse> => {
   const response = await api.get<TransactionListResponse>("/api/v1/transactions", {
+    params,
+  });
+  return response.data;
+};
+
+export interface CommissionItem {
+  _id: string;
+  transactionId?: string;
+  sourceTransactionId?: string;
+  service: string;
+  commissionType: "retailer" | "distributor";
+  transactionAmount?: number | null;
+  description?: string;
+  payee?: PayeeInfo;
+  status: string;
+  createdAt: string;
+  gross: number;
+  tds: number;
+  gst: number;
+  net: number;
+}
+
+export interface CommissionSummary {
+  gross: number;
+  tds: number;
+  gst: number;
+  net: number;
+}
+
+export interface CommissionListResponse {
+  success: boolean;
+  message: string;
+  data: {
+    commissions: CommissionItem[];
+    summary: CommissionSummary;
+    pagination: PaginationInfo;
+  };
+}
+
+/**
+ * Fetch paginated & filtered commission history for the authenticated user
+ */
+export const getCommissionsApi = async (
+  params: Omit<GetTransactionsParams, "type" | "excludeCommission"> = {}
+): Promise<CommissionListResponse> => {
+  const response = await api.get<CommissionListResponse>("/api/v1/transactions/commissions", {
     params,
   });
   return response.data;

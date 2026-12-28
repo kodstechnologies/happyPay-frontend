@@ -36,6 +36,8 @@ import {
   type PaginationMeta,
 } from "../../services/api/retailer/retailerAuthApi";
 import Pagination from "../../components/common/Pagination";
+import ExportMenu from "../../components/common/ExportMenu";
+import type { ExportTableOptions } from "../../utils/tableExport";
 
 type TabType = "profile" | "transactions" | "commissions";
 
@@ -190,6 +192,45 @@ export default function DistributorRetailerDetails() {
       return () => clearTimeout(timer);
     }
   }, [activeTab, fetchCommissions]);
+
+  // Export builders
+  const retailerLabel = retailer?.fullName || id || "retailer";
+
+  const buildTransactionsExport = (): ExportTableOptions => ({
+    title: `Transaction History - ${retailerLabel}`,
+    fileName: `transactions_${id || "retailer"}`,
+    columns: ["Transaction ID", "Service", "Amount (₹)", "Status", "Details", "Date"],
+    rows: transactions.map((txn) => [
+      txn.id || txn._id || "-",
+      txn.service || "-",
+      Number(txn.amount || 0).toFixed(2),
+      String(txn.status || "-").toUpperCase(),
+      txn.narration || txn.type || "-",
+      txn.date || txn.createdAt
+        ? new Date(txn.date || txn.createdAt || "").toLocaleString("en-IN")
+        : "-",
+    ]),
+  });
+
+  const buildCommissionsExport = (): ExportTableOptions => ({
+    title: `Commission Report - ${retailerLabel}`,
+    fileName: `commissions_${id || "retailer"}`,
+    columns: ["Txn ID", "Service", "Txn Amount (₹)", "Gross Comm. (₹)", "TDS (₹)", "GST (₹)", "Net Credited (₹)", "Status", "Date"],
+    rows: commissions.map((c) => {
+      const cb = c.commissionBreakdown || {};
+      return [
+        c.transactionId || "-",
+        c.service || "-",
+        Number(c.amount || 0).toFixed(2),
+        Number(cb.distributorCommission || 0).toFixed(2),
+        Number(cb.distributorTds || 0).toFixed(2),
+        Number(cb.distributorGst || 0).toFixed(2),
+        Number(cb.distributorNetCommission || 0).toFixed(2),
+        String(c.status || "-").toUpperCase(),
+        c.createdAt ? new Date(c.createdAt).toLocaleString("en-IN") : "-",
+      ];
+    }),
+  });
 
   // Extract all uploaded documents
   const documents = useMemo<DocumentPreview[]>(() => {
@@ -707,6 +748,11 @@ export default function DistributorRetailerDetails() {
                 <option value="PENDING">Pending</option>
                 <option value="FAILED">Failed</option>
               </select>
+
+              <ExportMenu
+                getExportData={buildTransactionsExport}
+                disabled={txLoading || transactions.length === 0}
+              />
             </div>
           </div>
 
@@ -815,6 +861,13 @@ export default function DistributorRetailerDetails() {
       {/* TAB 3: COMMISSION EARNED */}
       {activeTab === "commissions" && (
         <div className="space-y-6">
+          <div className="flex justify-end">
+            <ExportMenu
+              getExportData={buildCommissionsExport}
+              disabled={commLoading || commissions.length === 0}
+            />
+          </div>
+
           {/* TOTALS SUMMARY */}
           {commTotals && (
             <div className={`grid grid-cols-2 gap-4 ${commTotals.gst > 0 ? "sm:grid-cols-4" : "sm:grid-cols-3"}`}>

@@ -19,8 +19,15 @@ export function getWalletBalance(): number {
   return Number.isFinite(stored) && stored >= 0 ? stored : DEFAULT_WALLET_BALANCE;
 }
 
+export const WALLET_BALANCE_REFRESH_EVENT = "hp:wallet:refresh";
+
+export function requestWalletBalanceRefresh(): void {
+  window.dispatchEvent(new Event(WALLET_BALANCE_REFRESH_EVENT));
+}
+
 export function setWalletBalance(balance: number): void {
   localStorage.setItem(WALLET_BALANCE_KEY, balance.toFixed(2));
+  requestWalletBalanceRefresh();
 }
 
 export function getWalletLockState(): WalletLockState {
