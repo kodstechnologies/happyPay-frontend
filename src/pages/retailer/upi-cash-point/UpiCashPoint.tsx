@@ -150,6 +150,7 @@ const UpiCashPoint: React.FC<UpiCashPointProps> = ({ onBack }) => {
   const [isLoading, setIsLoading] = useState(false);
   const [showQr, setShowQr] = useState(false);
   const [qrString, setQrString] = useState("");
+  const [qrImage, setQrImage] = useState("");
   const [transactionId, setTransactionId] = useState("");
   const [rrn, setRrn] = useState("");
   const [timeLeft, setTimeLeft] = useState(180);
@@ -193,6 +194,7 @@ const UpiCashPoint: React.FC<UpiCashPointProps> = ({ onBack }) => {
     setAmount("");
     setShowQr(false);
     setQrString("");
+    setQrImage("");
     setTransactionId("");
     setRrn("");
     setTimeLeft(180);
@@ -537,7 +539,8 @@ const UpiCashPoint: React.FC<UpiCashPointProps> = ({ onBack }) => {
       const d = (response.data ?? {}) as Record<string, unknown>;
       const txnId = String(d.txnid ?? d.orderid ?? d.txnId ?? "");
       const returnedRrn = String(d.rrn ?? d.bankRefNum ?? "");
-      const rawQr = String(d.qrString ?? d.qrCode ?? d.upiUri ?? d.intentUrl ?? "");
+      const rawQr = String(d.qrString ?? d.upi_intent ?? d.qrCode ?? d.upiUri ?? d.intentUrl ?? "");
+      const providerQrImage = String(d.qrImage ?? d.qr ?? "");
 
       if (!rawQr.trim()) {
         throw new Error("Payment provider did not return a QR code. Please try again.");
@@ -549,6 +552,7 @@ const UpiCashPoint: React.FC<UpiCashPointProps> = ({ onBack }) => {
       setTransactionId(txnId);
       setRrn(returnedRrn);
       setQrString(rawQr);
+      setQrImage(providerQrImage);
       setTimeLeft(180);
       setShowQr(true);
 
@@ -1025,10 +1029,12 @@ const UpiCashPoint: React.FC<UpiCashPointProps> = ({ onBack }) => {
                       className={`mx-auto mt-5 flex h-52 w-52 items-center justify-center rounded-2xl border-4 border-white bg-white p-2 shadow-sm transition-opacity ${timeLeft <= 0 ? "opacity-30 grayscale" : "opacity-100"
                         }`}
                     >
-                      {qrString ? (
+                      {qrImage || qrString ? (
                         <img
                           src={
-                            qrString.startsWith("http") || qrString.startsWith("data:")
+                            qrImage
+                              ? `data:image/png;base64,${qrImage}`
+                              : qrString.startsWith("http") || qrString.startsWith("data:")
                               ? qrString
                               : `https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=4&data=${encodeURIComponent(qrString)}`
                           }
