@@ -24,6 +24,7 @@ import {
   updateRetailerProfile,
 } from "../../../services/api/retailer/retailerProfileApi";
 import { getSettlementBankList, type SettlementBank } from "../../../services/api/retailer/retailerAuthApi";
+import BankLogo from "../../../components/common/BankLogo";
 import type { RetailerFullProfile, RetailerBank, PendingRetailerBank } from "../../../types/retailer/profile";
 
 const ACCOUNT_TYPES = [
@@ -570,7 +571,10 @@ export default function BankDetails() {
                                 : "text-slate-700 hover:bg-slate-50"
                             }`}
                           >
-                            <span>{bank.description}</span>
+                            <span className="flex items-center gap-2">
+                              <BankLogo logoUrl={bank.logoUrl} bankName={bank.description} size={18} />
+                              {bank.description}
+                            </span>
                             {bankName === bank.description && <Check size={16} className="text-[#7c3aed]" />}
                           </button>
                         ))}

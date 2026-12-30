@@ -576,6 +576,7 @@ export interface Bank {
   id: number;
   bank_id: number;
   name: string;
+  logoUrl?: string | null;
   iin: string;
   aeps_enabled: number;
   aadhaarpay_enabled: number;
@@ -603,6 +604,7 @@ export function getBankList(page?: number, limit?: number) {
 export interface SettlementBank {
   description: string;
   code: string;
+  logoUrl?: string | null;
 }
 
 export function getSettlementBankList(page?: number, limit?: number, search?: string) {
@@ -617,6 +619,7 @@ export function getSettlementBankList(page?: number, limit?: number, search?: st
 export interface BankMasterItem {
   _id: string;
   bankName: string;
+  logoUrl?: string | null;
   iin: string | null;
   bankId: string | null;
   payoutEnabled: boolean;

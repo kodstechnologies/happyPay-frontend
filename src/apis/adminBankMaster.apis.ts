@@ -11,6 +11,7 @@ interface ApiEnvelope<T, M = unknown> {
 export interface BankMaster {
   _id: string;
   bankName: string;
+  logoUrl?: string | null;
   normalizedName: string;
   aeps: {
     bankId: string | null;
@@ -62,7 +63,7 @@ export function getAdminBank(id: string) {
 
 export function updateAdminBank(
   id: string,
-  data: Partial<Pick<BankMaster, "bankName"> & { aepsBankId: string; aepsIin: string; payoutBankCode: string }>
+  data: Partial<Pick<BankMaster, "bankName" | "logoUrl"> & { aepsBankId: string; aepsIin: string; payoutBankCode: string }>
 ) {
   return api.patch<ApiEnvelope<BankMaster>>(`/api/admin/banks/${id}`, data);
 }

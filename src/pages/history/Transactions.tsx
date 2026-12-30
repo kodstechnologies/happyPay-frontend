@@ -27,6 +27,22 @@ import {
 } from "../../apis/transaction.apis";
 import { useSearchParams } from "react-router-dom";
 import CommissionHistory from "./CommissionHistory";
+import ExportMenu from "../../components/common/ExportMenu";
+import type { ExportTableOptions } from "../../utils/tableExport";
+
+const EXPORT_PAGE_SIZE = 100;
+
+const formatExportDate = (isoString?: string) => {
+  if (!isoString) return "-";
+  const d = new Date(isoString);
+  return Number.isNaN(d.getTime()) ? isoString : d.toLocaleString("en-IN");
+};
+
+const payeeExportText = (tx: TransactionItem) => {
+  const name = tx.payee?.name || tx.payee?.accountHolderName || "";
+  const details = [tx.payee?.mobile, tx.payee?.accountNumber, tx.payee?.bankName].filter(Boolean).join(" | ");
+  return [name, details, tx.description].filter(Boolean).join(" - ") || "-";
+};
 
 
 
@@ -300,6 +316,40 @@ function TransactionHistory() {
     dateFilter !== "" ||
     search !== "";
 
+  const buildExport = async (): Promise<ExportTableOptions> => {
+    const rows: TransactionItem[] = [];
+    for (let page = 1; ; page += 1) {
+      const response = await getTransactionsApi({
+        page,
+        limit: EXPORT_PAGE_SIZE,
+        service: selectedService,
+        type: selectedType,
+        status: selectedStatus,
+        search: debouncedSearch,
+        startDate: dateFilter || undefined,
+        endDate: dateFilter || undefined,
+        excludeCommission: true,
+      });
+      rows.push(...(response.data?.transactions || []));
+      if (!response.data?.pagination?.hasNextPage || page >= 50) break;
+    }
+    if (!rows.length) throw new Error("No transactions to export.");
+    return {
+      title: "Transaction History",
+      fileName: "transaction_history",
+      columns: ["Transaction ID", "Service", "Payee / Description", "Flow", "Amount (INR)", "Status", "Date & Time"],
+      rows: rows.map((tx) => [
+        tx.transactionId || tx.referenceKey || tx.referenceId || tx._id,
+        tx.service || "-",
+        payeeExportText(tx),
+        String(tx.type || "-").toUpperCase(),
+        Number(tx.amount || 0).toFixed(2),
+        String(tx.status || "-").toUpperCase(),
+        formatExportDate(tx.createdAt),
+      ]),
+    };
+  };
+
   return (
     <div className="w-full">
       {/* Main Card */}
@@ -329,6 +379,10 @@ function TransactionHistory() {
                   Reset Filters
                 </button>
               )}
+              <ExportMenu
+                getExportData={buildExport}
+                disabled={isLoading || pagination.total === 0}
+              />
               <button
                 type="button"
                 onClick={() => fetchPage(pagination.page)}

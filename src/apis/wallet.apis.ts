@@ -66,6 +66,7 @@ export interface SettlementBankItem {
   _id: string;
   id?: string;
   name: string;
+  logoUrl?: string | null;
   bank_name?: string;
   bank_id?: string;
   bank_code?: string;

@@ -7,6 +7,7 @@ import { mfs110Service } from "../../../services/bimetric/mfs110.service";
 import { ensureConfirmedLocation } from "../../../utils/geolocation";
 import { parsePidXml } from "../../../services/api/retailer/aepsApi";
 import { getBankList } from "../../../services/api/retailer/retailerAuthApi";
+import BankLogo from "../../../components/common/BankLogo";
 
 interface BalanceEnquiryProps {
   onBack?: () => void;
@@ -16,6 +17,7 @@ interface Bank {
   id: number;
   bank_id: number;
   name: string;
+  logoUrl?: string | null;
   iin: string;
   aeps_enabled: number;
   aadhaarpay_enabled: number;
@@ -318,7 +320,7 @@ const BalanceEnquiry = ({ onBack }: BalanceEnquiryProps) => {
                         className="flex items-center gap-3 px-3 py-2.5 hover:bg-slate-50 cursor-pointer transition-colors"
                         onClick={() => handleBankSelect(bank)}
                       >
-                        <Building2 className="h-4 w-4 shrink-0 text-slate-400" />
+                        <BankLogo logoUrl={bank.logoUrl} bankName={bank.name} size={18} />
                         <span className="text-sm font-medium text-slate-700">{bank.name}</span>
                       </div>
                     ))

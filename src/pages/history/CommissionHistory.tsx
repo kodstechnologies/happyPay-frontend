@@ -15,6 +15,8 @@ import {
   XCircle,
 } from "lucide-react";
 import { showToast } from "../../utils/toast";
+import ExportMenu from "../../components/common/ExportMenu";
+import type { ExportTableOptions } from "../../utils/tableExport";
 import {
   getCommissionsApi,
   type CommissionItem,
@@ -164,6 +166,58 @@ export default function CommissionHistory() {
     setPage(1);
   };
 
+  const buildExport = async (): Promise<ExportTableOptions> => {
+    const rows: CommissionItem[] = [];
+    let totals = EMPTY_SUMMARY;
+    for (let current = 1; ; current += 1) {
+      const response = await getCommissionsApi({
+        page: current,
+        limit: 100,
+        service,
+        status,
+        search: debouncedSearch,
+        startDate: dateFilter || undefined,
+        endDate: dateFilter || undefined,
+      });
+      if (current === 1) totals = response.data?.summary || EMPTY_SUMMARY;
+      rows.push(...(response.data?.commissions || []));
+      if (!response.data?.pagination?.hasNextPage || current >= 50) break;
+    }
+    if (!rows.length) throw new Error("No commission records to export.");
+    const money = (value: number) => Number(value || 0).toFixed(2);
+    return {
+      title: "Commission History",
+      fileName: "commission_history",
+      columns: [
+        "Transaction ID",
+        "Service",
+        "Type",
+        "Txn Amount (INR)",
+        "Gross (INR)",
+        "TDS (INR)",
+        "GST (INR)",
+        "Net (INR)",
+        "Status",
+        "Date & Time",
+      ],
+      rows: [
+        ...rows.map((item) => [
+          item.sourceTransactionId || item.transactionId || item._id,
+          item.service === "PAYOUT" ? "SETTLEMENT" : item.service || "-",
+          item.commissionType === "distributor" ? "Distributor" : "Retailer",
+          item.transactionAmount != null ? money(item.transactionAmount) : "-",
+          money(item.gross),
+          money(item.tds),
+          money(item.gst),
+          money(item.net),
+          String(item.status || "-").toUpperCase(),
+          item.createdAt ? new Date(item.createdAt).toLocaleString("en-IN") : "-",
+        ]),
+        ["Total (successful)", "", "", "", money(totals.gross), money(totals.tds), money(totals.gst), money(totals.net), "", ""],
+      ],
+    };
+  };
+
   const summaryCards = [
     { label: "Gross Commission", value: summary.gross, tone: "text-slate-900" },
     { label: "TDS Deducted", value: summary.tds, tone: "text-rose-600" },
@@ -202,6 +256,10 @@ export default function CommissionHistory() {
                   Reset Filters
                 </button>
               )}
+              <ExportMenu
+                getExportData={buildExport}
+                disabled={isLoading || pagination.total === 0}
+              />
               <button
                 type="button"
                 onClick={() => setRefreshKey((key) => key + 1)}

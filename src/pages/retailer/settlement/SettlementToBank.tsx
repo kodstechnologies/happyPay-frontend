@@ -19,6 +19,7 @@ import {
 import { useNavigate } from "react-router-dom";
 import { showToast } from "../../../utils/toast";
 import { setWalletBalance } from "../../../utils/wallet";
+import BankLogo from "../../../components/common/BankLogo";
 
 import {
   getSettlementBankInfoApi,
@@ -692,8 +693,9 @@ export default function SettlementToBank() {
                                   : "border-slate-200 bg-slate-50 hover:bg-white"
                                 }`}
                             >
-                              <div className="flex items-center justify-between">
-                                <span className="font-bold text-sm text-slate-900 truncate">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="flex items-center gap-2 font-bold text-sm text-slate-900 truncate">
+                                  <BankLogo logoUrl={b.logoUrl} bankName={b.name} size={20} />
                                   {b.name}
                                 </span>
                                 {b.isPrimary && (

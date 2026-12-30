@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { showToast } from "../../../utils/toast";
 import ModalWrapper from "../../../components/common/ModalWrapper";
+import BankLogo from "../../../components/common/BankLogo";
 import {
   getAdminBanks,
   updateAdminBank,
@@ -48,6 +49,7 @@ function StatusBadge({ active }: { active: boolean }) {
 
 type EditForm = {
   bankName: string;
+  logoUrl: string;
   aepsBankId: string;
   aepsIin: string;
   payoutBankCode: string;
@@ -74,6 +76,7 @@ export default function AdminBankMaster() {
   const [editingBank, setEditingBank] = useState<BankMaster | null>(null);
   const [editForm, setEditForm] = useState<EditForm>({
     bankName: "",
+    logoUrl: "",
     aepsBankId: "",
     aepsIin: "",
     payoutBankCode: "",
@@ -152,6 +155,7 @@ export default function AdminBankMaster() {
     try {
       const res = await updateAdminBank(editingBank._id, {
         bankName: editForm.bankName,
+        logoUrl: editForm.logoUrl.trim() || null,
         aepsBankId: editForm.aepsBankId,
         aepsIin: editForm.aepsIin,
         payoutBankCode: editForm.payoutBankCode,
@@ -315,7 +319,7 @@ export default function AdminBankMaster() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-slate-100 bg-slate-50">
-                  {["Bank Name", "AEPS", "AEPS ID", "IIN", "Payout", "Code", "Status",].map((h) => (
+                  {["Bank Name", "AEPS", "AEPS ID", "IIN", "Payout", "Code", "Status", "Actions"].map((h) => (
                     <th key={h} className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
                       {h}
                     </th>
@@ -326,8 +330,11 @@ export default function AdminBankMaster() {
                 {banks.map((bank) => (
                   <tr key={bank._id} className="hover:bg-slate-50/60 transition">
                     {/* Bank Name */}
-                    <td className="px-4 py-3 font-medium text-slate-800 max-w-[180px] truncate">
-                      {bank.bankName}
+                    <td className="px-4 py-3 font-medium text-slate-800 max-w-[180px]">
+                      <div className="flex items-center gap-2.5">
+                        <BankLogo logoUrl={bank.logoUrl} bankName={bank.bankName} size={24} />
+                        <span className="truncate">{bank.bankName}</span>
+                      </div>
                     </td>
                     {/* AEPS availability */}
                     <td className="px-4 py-3">
@@ -353,7 +360,25 @@ export default function AdminBankMaster() {
                     <td className="px-4 py-3">
                       <StatusBadge active={bank.isActive} />
                     </td>
-                
+                    {/* Actions */}
+                    <td className="px-4 py-3">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingBank(bank);
+                          setEditForm({
+                            bankName: bank.bankName,
+                            logoUrl: bank.logoUrl ?? "",
+                            aepsBankId: bank.aeps.bankId ?? "",
+                            aepsIin: bank.aeps.iin ?? "",
+                            payoutBankCode: bank.payout.bankCode ?? "",
+                          });
+                        }}
+                        className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
+                      >
+                        Edit
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -408,6 +433,7 @@ export default function AdminBankMaster() {
             <div className="space-y-4">
               {[
                 { label: "Bank Name", key: "bankName" as const, placeholder: "e.g. State Bank of India" },
+                { label: "Logo URL", key: "logoUrl" as const, placeholder: "https://... (bank logo image URL)" },
                 { label: "AEPS Bank ID", key: "aepsBankId" as const, placeholder: "e.g. 11" },
                 { label: "AEPS IIN", key: "aepsIin" as const, placeholder: "e.g. 508505" },
                 { label: "Payout Bank Code", key: "payoutBankCode" as const, placeholder: "e.g. 029" },
@@ -427,6 +453,23 @@ export default function AdminBankMaster() {
                   />
                 </div>
               ))}
+            </div>
+
+            {/* Logo preview + reset */}
+            <div className="mt-4 flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+              <BankLogo logoUrl={editForm.logoUrl || null} bankName={editForm.bankName} size={40} />
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-semibold text-slate-600">Logo preview</p>
+                <p className="truncate text-[11px] text-slate-400">{editForm.logoUrl || "No logo — initials fallback"}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditForm((p) => ({ ...p, logoUrl: "" }))}
+                className="shrink-0 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-semibold text-slate-500 hover:bg-white"
+                title="Clear logoUrl — next save resets to automatic mapping"
+              >
+                Reset to auto
+              </button>
             </div>
 
             <div className="mt-6 flex gap-3">

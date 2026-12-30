@@ -4,7 +4,6 @@ import {
   X,
   Fingerprint,
   Search,
-  Building2,
   CheckCircle2,
 
   RefreshCw,
@@ -28,6 +27,7 @@ import { ensureConfirmedLocation } from "../../../utils/geolocation";
 import { getToken } from "../../../utils/auth";
 import { useAuth } from "../../../context/AuthContext";
 import OtpInput from "../../../components/common/OtpInput";
+import BankLogo from "../../../components/common/BankLogo";
 
 export interface WithdrawalSuccessData {
   amount: number;
@@ -688,7 +688,7 @@ export default function WalletCashWithdrawalModal({
                           }`}
                         >
                           <div className="flex items-center gap-2">
-                            <Building2 className="h-4 w-4 text-slate-400" />
+                            <BankLogo logoUrl={bank.logoUrl} bankName={bank.name} size={18} />
                             <span>{bank.name}</span>
                           </div>
                          

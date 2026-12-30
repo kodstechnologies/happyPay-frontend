@@ -15,6 +15,7 @@ import {
   EyeOff,
 } from "lucide-react";
 import Modal from "../../../../components/common/Modal";
+import BankLogo from "../../../../components/common/BankLogo";
 import { updateRetailerProfile, resubmitBank } from "../../../../services/api/retailer/retailerProfileApi";
 import { getBankMasterList, type BankMasterItem } from "../../../../services/api/retailer/retailerAuthApi";
 import type {
@@ -397,7 +398,7 @@ export default function BankModal({
                         }`}
                       >
                         <div className="flex items-center gap-2 truncate">
-                          <Building2 className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                          <BankLogo logoUrl={bank.logoUrl} bankName={bank.bankName} size={18} />
                           <span className="truncate">{bank.bankName}</span>
                         </div>
                         {(bankMasterId === bank._id || bankName === bank.bankName) && (

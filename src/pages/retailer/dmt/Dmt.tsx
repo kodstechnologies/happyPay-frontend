@@ -59,6 +59,7 @@ interface Bank {
   name: string;
   code: string;
   ifsc: string;
+  logoUrl?: string | null;
   bank_id?: number | string;
   iin?: string;
 }

@@ -33,6 +33,7 @@ import {
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import OtpInput from "../../../components/common/OtpInput";
+import BankLogo from "../../../components/common/BankLogo";
 import StepIndicator from "../../../components/common/StepIndicator";
 import {
   checkAepsLoginStatus,
@@ -3525,9 +3526,10 @@ const handleConfirmAmount = async () => {
                           }`}
                       >
                         <div className="flex items-center gap-2.5 truncate">
-                          <Building2
-                            className={`h-4 w-4 shrink-0 ${isCurrentSelected ? "text-purple-600" : "text-slate-400"
-                              }`}
+                          <BankLogo
+                            logoUrl={bank.logoUrl}
+                            bankName={bank.bankName}
+                            size={18}
                           />
                           <span className="truncate">{bank.bankName}</span>
                         </div>

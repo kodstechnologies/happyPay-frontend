@@ -5,7 +5,7 @@ import { showToast } from "../../utils/toast";
 
 interface ExportMenuProps {
   /** Export payload builder — called when a format is picked */
-  getExportData: () => ExportTableOptions;
+  getExportData: () => ExportTableOptions | Promise<ExportTableOptions>;
   disabled?: boolean;
   label?: string;
   className?: string;
@@ -37,7 +37,7 @@ export default function ExportMenu({ getExportData, disabled, label = "Export", 
     setOpen(false);
     setExporting(format);
     try {
-      await runTableExport(format, getExportData());
+      await runTableExport(format, await getExportData());
       showToast("success", `Exported as ${format.toUpperCase()}`);
     } catch (err) {
       console.error("Export failed:", err);

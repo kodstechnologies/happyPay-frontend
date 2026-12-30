@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { showToast } from "../../../../utils/toast";
+import BankLogo from "../../../../components/common/BankLogo";
 import { setTokens } from "../../../../services/auth/token";
 import { useAuth } from "../../../../context/AuthContext";
 import {
@@ -382,7 +383,7 @@ const BankDetailsStep = forwardRef<BankDetailsStepHandle, BankDetailsStepProps>(
                       }`}
                     >
                   <div className="flex items-center gap-2.5 truncate">
-                    <Building2 className="h-4 w-4 shrink-0 text-slate-400" />
+                    <BankLogo logoUrl={bank.logoUrl} bankName={bank.bankName} size={18} />
                     <span className="truncate">{bank.bankName}</span>
                   </div>
                   {bankName === bank.bankName && (

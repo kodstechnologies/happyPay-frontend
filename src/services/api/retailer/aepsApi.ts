@@ -498,6 +498,7 @@ export interface Bank {
   id: number;
   bank_id: number;
   name: string;
+  logoUrl?: string | null;
   iin: string;
   aeps_enabled: number;
   aadhaarpay_enabled: number;
