@@ -289,6 +289,20 @@ const getErrorMessage = (
   return fallback;
 };
 
+const logAepsClientApiError = (
+  api: string,
+  error: unknown,
+  extra: Record<string, unknown> = {}
+) => {
+  const apiError = error as ApiErrorResponse;
+  console.error(`[AEPS ${api}] API error`, {
+    status: apiError?.response?.status || null,
+    message: getErrorMessage(error, "Request failed"),
+    data: apiError?.response?.data || apiError?.data || null,
+    ...extra,
+  });
+};
+
 const isRecord = (
   value: unknown
 ): value is Record<string, unknown> => {
@@ -1978,14 +1992,17 @@ const startBiometric = async (
           amount: withdrawalAmount,
         };
 
-        console.log("Cash withdrawal payload:", payload);
         const result = await cashWithdrawal(payload);
-        console.log("Cash withdrawal result:", result);
 
         const resultData = ((result as ApiDataPayload)?.data || {}) as Record<string, unknown>;
 
         if (isApiFailed(result, resultData)) {
           const failMsg = getResultErrorMessage(result, resultData, "Failed to complete cash withdrawal");
+          console.error("[AEPS cash-withdraw] API error", {
+            amount: withdrawalAmount,
+            message: failMsg,
+            data: resultData,
+          });
           if (withdrawalAmount > 4000 && /reference key expired|otp session expired|invalid reference/i.test(failMsg)) {
             setOtp("");
             setOtpReferenceKey("");
@@ -2001,7 +2018,7 @@ const startBiometric = async (
         setOtpReferenceKey("");
         setShowReceipt(true);
       } catch (error) {
-        console.error("Cash withdrawal failed:", error);
+        logAepsClientApiError("cash-withdraw", error, { amount: withdrawalAmount });
         const failMsg = getErrorMessage(error, "Failed to complete cash withdrawal");
         if (withdrawalAmount > 4000 && /reference key expired|otp session expired|invalid reference/i.test(failMsg)) {
           setOtp("");
@@ -2073,6 +2090,11 @@ const startBiometric = async (
 
           if (isApiFailed(result, resultData)) {
             const failMsg = getResultErrorMessage(result, resultData, "Failed to complete withdrawal");
+            console.error("[AEPS cash-withdraw] API error", {
+              amount: withdrawalAmount,
+              message: failMsg,
+              data: resultData,
+            });
             if (withdrawalAmount > 4000 && /reference key expired|otp session expired|invalid reference/i.test(failMsg)) {
               setOtp("");
               setOtpReferenceKey("");
@@ -2090,7 +2112,7 @@ const startBiometric = async (
           setFetchedBalance(null);
           setShowReceipt(true);
         } catch (error) {
-          console.error("Withdrawal failed:", error);
+          logAepsClientApiError("cash-withdraw", error, { amount: withdrawalAmount });
           const failMsg = getErrorMessage(error, "Failed to complete withdrawal");
           if (withdrawalAmount > 4000 && /reference key expired|otp session expired|invalid reference/i.test(failMsg)) {
             setOtp("");
@@ -2303,15 +2325,13 @@ const handleConfirmAmount = async () => {
         throw new Error("OTP sent, but no session reference key was returned. Please try again.");
       }
 
-      console.log("OTP Send Response:", otpResponse, "Captured sessionRefKey:", sessionRefKey);
-
       if (sessionRefKey) {
         setOtpReferenceKey(sessionRefKey);
       }
 
       setModalType("otp");
     } catch (otpErr) {
-        console.error("Failed to send OTP:", otpErr);
+        logAepsClientApiError("send-otp", otpErr, { amount: withdrawalAmount });
         notifyServiceError(getErrorMessage(otpErr, "Failed to send OTP. Please try again."));
       } finally {
         setIsProcessing(false);

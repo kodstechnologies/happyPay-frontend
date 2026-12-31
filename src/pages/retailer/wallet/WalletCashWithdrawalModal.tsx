@@ -409,7 +409,13 @@ export default function WalletCashWithdrawalModal({
 
         setStep("otp");
       } catch (err: unknown) {
-        console.error("OTP send failed:", err);
+        const apiErr = err as { response?: { status?: number; data?: unknown }; message?: string };
+        console.error("[AEPS send-otp] API error", {
+          status: apiErr?.response?.status || null,
+          message: apiErr?.message || "Failed to send OTP",
+          data: apiErr?.response?.data || null,
+          amount: numericAmount,
+        });
         
         showToast("error", err, "Failed to send OTP. Please check customer mobile.");
       } finally {
@@ -525,7 +531,13 @@ export default function WalletCashWithdrawalModal({
       // Notify parent to refresh live wallet balance
       onSuccess(receiptData);
     } catch (err: unknown) {
-      console.error("Withdrawal flow error:", err);
+      const apiErr = err as { response?: { status?: number; data?: unknown }; message?: string };
+      console.error("[AEPS cash-withdraw] API error", {
+        status: apiErr?.response?.status || null,
+        message: apiErr?.message || "Transaction failed",
+        data: apiErr?.response?.data || null,
+        amount: numericAmount,
+      });
       showToast("error", err, "Transaction failed. Please try again.");
       setStep("form");
     } finally {
