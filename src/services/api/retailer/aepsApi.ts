@@ -511,6 +511,18 @@ export interface Bank {
 }
 
 
+export interface AepsCustomerMobileLookup {
+  found: boolean;
+  mobile: string | null;
+  aadhaarLast4: string;
+}
+
+export function lookupAepsCustomerMobile(aadhaar: string) {
+  return api
+    .post<Envelope<AepsCustomerMobileLookup>>("/api/v1/aeps/customer-mobile", { aadhaar })
+    .then(unwrap);
+}
+
 export function getBankList(page?: number, limit?: number, search?: string) {
   const params: { page?: number; limit?: number; search?: string } = {};
   if (page) params.page = page;

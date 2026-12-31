@@ -18,6 +18,7 @@ import {
   Fingerprint,
   Trash2,
   X,
+  Loader2,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { getAuthUser } from "../../../context/AuthContext";
@@ -30,6 +31,7 @@ import { extractBiometricData } from "../../../utils/biometric";
 import { readEkycPrompt } from "../../../services/api/retailer/aepsApi";
 import {
   loginRemitterApi,
+  lookupDmtCustomerMobileApi,
   registerRemitterApi,
   verifyRemitterOtpApi,
   remitterEkycApi,
@@ -165,6 +167,11 @@ const Dmt = () => {
 
   const [customerMobile, setCustomerMobile] = useState("");
   const [aadhaarNumber, setAadhaarNumber] = useState("");
+  const mobileAutoFilledRef = useRef(false);
+  const customerMobileRef = useRef("");
+  const [mobileLookupStatus, setMobileLookupStatus] = useState<
+    "idle" | "loading" | "found" | "not-found"
+  >("idle");
   const [isFetchingCustomer, setIsFetchingCustomer] = useState(false);
   const [continueStatus, setContinueStatus] = useState<string>("");
   const [activeReferenceKey, setActiveReferenceKey] = useState<string>(() => {
@@ -545,18 +552,80 @@ const Dmt = () => {
   const handleCustomerMobileChange = (
     event: React.ChangeEvent<HTMLInputElement>
   ) => {
-    setCustomerMobile(
-      formatMobile(event.target.value)
-    );
+    const nextMobile = formatMobile(event.target.value);
+    mobileAutoFilledRef.current = false;
+    customerMobileRef.current = nextMobile;
+    setCustomerMobile(nextMobile);
+    if (mobileLookupStatus === "found") {
+      setMobileLookupStatus("idle");
+    }
   };
 
   const handleAadhaarChange = (
     event: React.ChangeEvent<HTMLInputElement>
   ) => {
-    setAadhaarNumber(
-      event.target.value.replace(/\D/g, "").slice(0, 12)
-    );
+    const nextAadhaar = event.target.value.replace(/\D/g, "").slice(0, 12);
+    setAadhaarNumber(nextAadhaar);
+
+    if (nextAadhaar.length !== 12) {
+      setMobileLookupStatus("idle");
+      if (mobileAutoFilledRef.current) {
+        customerMobileRef.current = "";
+        setCustomerMobile("");
+        mobileAutoFilledRef.current = false;
+      }
+    }
   };
+
+  useEffect(() => {
+    customerMobileRef.current = customerMobile;
+  }, [customerMobile]);
+
+  useEffect(() => {
+    if (aadhaarNumber.length !== 12) {
+      return;
+    }
+
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      setMobileLookupStatus("loading");
+      try {
+        const response = await lookupDmtCustomerMobileApi(aadhaarNumber);
+        if (cancelled) return;
+
+        const fetchedMobile = String(response.data?.mobile || "")
+          .replace(/\D/g, "")
+          .slice(0, 10);
+
+        if (response.data?.found && fetchedMobile.length === 10) {
+          const typedMobile = customerMobileRef.current;
+          if (!typedMobile || mobileAutoFilledRef.current) {
+            customerMobileRef.current = fetchedMobile;
+            setCustomerMobile(fetchedMobile);
+            mobileAutoFilledRef.current = true;
+          }
+          setMobileLookupStatus("found");
+          return;
+        }
+
+        if (mobileAutoFilledRef.current) {
+          customerMobileRef.current = "";
+          setCustomerMobile("");
+          mobileAutoFilledRef.current = false;
+        }
+        setMobileLookupStatus("not-found");
+      } catch (error) {
+        if (cancelled) return;
+        console.error("Failed to fetch DMT customer mobile:", error);
+        setMobileLookupStatus("idle");
+      }
+    }, 250);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [aadhaarNumber]);
 
   /* =========================
      CONTINUE
@@ -1558,12 +1627,31 @@ const Dmt = () => {
                       placeholder="Enter 10-digit mobile number"
                       className="w-full bg-transparent text-base outline-none"
                     />
+                    {mobileLookupStatus === "loading" && (
+                      <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#7c3aed]" />
+                    )}
                   </div>
 
                   {customerMobile.length > 0 &&
                     customerMobile.length !== 10 && (
                       <p className="mt-2 text-sm text-purple-500">
                         Enter a valid 10-digit mobile number.
+                      </p>
+                    )}
+                  {mobileLookupStatus === "loading" && (
+                    <p className="mt-2 text-sm text-slate-500">
+                      Looking up the mobile linked with this Aadhaar...
+                    </p>
+                  )}
+                  {mobileLookupStatus === "found" && (
+                    <p className="mt-2 text-sm text-emerald-600">
+                      Mobile filled from this remitter's saved record. You can edit it.
+                    </p>
+                  )}
+                  {mobileLookupStatus === "not-found" &&
+                    customerMobile.length === 0 && (
+                      <p className="mt-2 text-sm text-slate-500">
+                        No saved mobile found for this Aadhaar. Enter the customer's mobile.
                       </p>
                     )}
                 </div>

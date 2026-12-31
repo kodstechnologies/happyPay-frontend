@@ -83,6 +83,21 @@ export interface TransactionPayload {
   otp?: string;
 }
 
+export interface DmtCustomerMobileLookup {
+  found: boolean;
+  mobile: string | null;
+  aadhaarLast4: string;
+}
+
+export const lookupDmtCustomerMobileApi = async (aadhaar: string) => {
+  const response = await api.post("/api/v1/dmt/customer-mobile", { aadhaar });
+  return response.data as {
+    success?: boolean;
+    message?: string;
+    data?: DmtCustomerMobileLookup;
+  };
+};
+
 /**
  * 1. Login / Query Remitter
  */

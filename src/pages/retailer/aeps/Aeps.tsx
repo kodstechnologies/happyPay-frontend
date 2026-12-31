@@ -43,6 +43,7 @@ import {
   miniStatement,
   cashWithdrawal,
   cashDeposit,
+  lookupAepsCustomerMobile,
   sendAepsOtp,
   onboardAepsMerchant,
   checkDoEkyc,
@@ -1137,6 +1138,10 @@ const [customerMobile, setCustomerMobile] = useState("");
  */
 const [customerAadhaar, setCustomerAadhaar] =
   useState("");
+const mobileAutoFilledRef = useRef(false);
+const [mobileLookupStatus, setMobileLookupStatus] = useState<
+  "idle" | "loading" | "found" | "not-found"
+>("idle");
 
 /*
  * Bank
@@ -1313,7 +1318,56 @@ const handleCustomerAadhaarChange = (
     .slice(0, 12);
 
   setCustomerAadhaar(value);
+
+  if (value.length !== 12) {
+    setMobileLookupStatus("idle");
+    if (mobileAutoFilledRef.current) {
+      setCustomerMobile("");
+      mobileAutoFilledRef.current = false;
+    }
+  }
 };
+
+useEffect(() => {
+  if (customerAadhaar.length !== 12) {
+    return;
+  }
+
+  let cancelled = false;
+  const timer = window.setTimeout(async () => {
+    setMobileLookupStatus("loading");
+    try {
+      const response = await lookupAepsCustomerMobile(customerAadhaar);
+      if (cancelled) return;
+
+      const fetchedMobile = String(response.data?.mobile || "")
+        .replace(/\D/g, "")
+        .slice(0, 10);
+
+      if (response.data?.found && fetchedMobile.length === 10) {
+        setCustomerMobile(fetchedMobile);
+        mobileAutoFilledRef.current = true;
+        setMobileLookupStatus("found");
+        return;
+      }
+
+      if (mobileAutoFilledRef.current) {
+        setCustomerMobile("");
+        mobileAutoFilledRef.current = false;
+      }
+      setMobileLookupStatus("not-found");
+    } catch (error) {
+      if (cancelled) return;
+      console.error("Failed to fetch customer mobile:", error);
+      setMobileLookupStatus("idle");
+    }
+  }, 250);
+
+  return () => {
+    cancelled = true;
+    window.clearTimeout(timer);
+  };
+}, [customerAadhaar]);
 
 /*
  * ============================================================
@@ -3364,19 +3418,31 @@ const handleConfirmAmount = async () => {
                 value={customerMobile}
                 onChange={(e) => {
                   const val = e.target.value.replace(/\D/g, "").slice(0, 10);
+                  mobileAutoFilledRef.current = false;
                   setCustomerMobile(val);
+                  if (mobileLookupStatus === "found") {
+                    setMobileLookupStatus("idle");
+                  }
                 }}
                 placeholder="Enter 10-digit mobile number"
                 className="min-w-0 flex-1 bg-transparent text-sm font-semibold text-slate-900 outline-none placeholder:font-normal placeholder:text-slate-400"
               />
-              {customerMobile.length === 10 && (
+              {mobileLookupStatus === "loading" ? (
+                <Loader2 className="h-4 w-4 shrink-0 animate-spin text-purple-600" />
+              ) : customerMobile.length === 10 ? (
                 <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
                   <Check className="h-3.5 w-3.5 stroke-[3]" />
                 </div>
-              )}
+              ) : null}
             </div>
             <p className="mt-1.5 text-[11px] text-slate-500">
-              Customer's registered mobile for transaction SMS & receipts
+              {mobileLookupStatus === "loading"
+                ? "Looking up the mobile used on this customer's previous AEPS visit..."
+                : mobileLookupStatus === "found"
+                  ? "Mobile filled from this customer's previous AEPS visit. You can edit it."
+                  : mobileLookupStatus === "not-found"
+                    ? "No saved mobile for this Aadhaar. Enter the customer's mobile."
+                    : "Customer's registered mobile for transaction SMS & receipts"}
             </p>
           </div>
 
