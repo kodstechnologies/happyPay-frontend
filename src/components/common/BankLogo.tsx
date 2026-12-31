@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Building2 } from "lucide-react";
 
+export const DEFAULT_BANK_LOGO_URL = "/bank-logos/default-bank.png";
+
 interface BankLogoProps {
   logoUrl?: string | null;
   bankName?: string;
@@ -9,43 +11,28 @@ interface BankLogoProps {
 }
 
 /**
- * Renders a bank's logo image with a graceful fallback:
- * bank initials avatar -> generic building icon.
+ * Renders a bank's logo image. If the bank has no logo, or the image fails
+ * to load, the default bank-building icon is used.
  */
 export default function BankLogo({ logoUrl, bankName, size = 24, className = "" }: BankLogoProps) {
-  const [failed, setFailed] = useState(false);
+  const requestedSrc = logoUrl?.trim() || "";
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
 
-  const initials = (bankName || "")
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase())
-    .join("");
-
+  const defaultFailed = failedSrc === DEFAULT_BANK_LOGO_URL;
+  const useDefault = !requestedSrc || failedSrc === requestedSrc || defaultFailed;
+  const src = useDefault ? DEFAULT_BANK_LOGO_URL : requestedSrc;
   const style = { width: size, height: size };
 
-  if (logoUrl && !failed) {
+  if (!defaultFailed) {
     return (
       <img
-        src={logoUrl}
+        src={src}
         alt={bankName || "Bank logo"}
         style={style}
         className={`shrink-0 rounded object-contain ${className}`}
-        onError={() => setFailed(true)}
+        onError={() => setFailedSrc(src)}
         loading="lazy"
       />
-    );
-  }
-
-  if (initials) {
-    return (
-      <div
-        style={{ ...style, fontSize: size * 0.4 }}
-        className={`flex shrink-0 items-center justify-center rounded bg-slate-200 font-bold text-slate-600 ${className}`}
-        title={bankName}
-      >
-        {initials}
-      </div>
     );
   }
 
@@ -53,6 +40,7 @@ export default function BankLogo({ logoUrl, bankName, size = 24, className = "" 
     <div
       style={style}
       className={`flex shrink-0 items-center justify-center rounded bg-slate-100 text-slate-400 ${className}`}
+      title={bankName}
     >
       <Building2 style={{ width: size * 0.6, height: size * 0.6 }} />
     </div>

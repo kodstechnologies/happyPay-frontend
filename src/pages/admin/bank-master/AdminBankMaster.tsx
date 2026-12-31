@@ -460,7 +460,7 @@ export default function AdminBankMaster() {
               <BankLogo logoUrl={editForm.logoUrl || null} bankName={editForm.bankName} size={40} />
               <div className="min-w-0 flex-1">
                 <p className="text-xs font-semibold text-slate-600">Logo preview</p>
-                <p className="truncate text-[11px] text-slate-400">{editForm.logoUrl || "No logo — initials fallback"}</p>
+                <p className="truncate text-[11px] text-slate-400">{editForm.logoUrl || "No logo — default bank icon"}</p>
               </div>
               <button
                 type="button"
