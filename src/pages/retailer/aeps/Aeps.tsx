@@ -177,6 +177,7 @@ interface ApiDataPayload {
 
 interface ApiErrorResponse {
   response?: {
+    status?: number;
     data?: string | ApiDataPayload;
   };
   data?: ApiDataPayload;
